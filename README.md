@@ -57,3 +57,11 @@ These describe the project's DSA requirements and intended use cases; they shoul
 ## Project status
 
 This README describes the intended system based on the project brief. Setup and run instructions will be added once the application framework and current implementation are available.
+
+## Project Development Team
+
+- Ferrer, Angelo Terrence D.
+- Flores, Prince Menard T.
+- Guillen, Rod John F.
+- Mayor, John Luis V.
+- Pagdanganan, Kryzle Camille S.
