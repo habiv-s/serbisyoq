@@ -1,62 +1,66 @@
 # SerbisyoQ
 
-> **Disclaimer:** SerbisyoQ is an academic prototype developed as a Data Structures and Algorithms (DSA) final project. It is not an official system of any LGU or PESO office and is designed to demonstrate selected PESO services, not to represent or support every PESO service.
+> **Disclaimer:** SerbisyoQ is an academic prototype developed as a Data Structures and Algorithms (DSA) final project. It is not an official system of any LGU or PESO office. Do not enter real personal information into a development deployment.
 
-**SerbisyoQ** is a queue management system concept for selected services offered by the Public Employment Service Office (PESO). It is intended to organize service requests, make queue progress easier to follow, and help PESO staff manage transactions and records.
+**SerbisyoQ** is a full-Python digital queue management, real-time display, and DOLE compliance reporting system modeled after the **Office of the City Public Employment Service Manager (PESO) – Carmona, Cavite Citizen's Charter (2026)**.
 
-## Project goals
+---
 
-PESO offices connect jobseekers with employers through services such as job matching, career coaching, and labor market information. During busy periods, manual queues can make it difficult to keep service orderly, communicate wait progress, collect complete information, and review transaction activity.
+## Technology Stack (100% Python + SQLite)
 
-As a Data Structures and Algorithms (DSA) final project, SerbisyoQ also demonstrates the use of stacks, queues, trees, graphs, arrays, and lists in a practical service queue scenario. It aims to provide a digital intake and queue workflow for selected PESO services, alongside tools for jobseekers, employers, PESO staff, and administrators.
+- **Language:** Python 3.12+
+- **Web Framework & Real-Time:** FastAPI + Uvicorn + Native WebSockets
+- **Server-Side Templates:** Jinja2 + Pure CSS (`app/static/css/app.css`)
+- **Database:** SQLite (`sqlite3` standard library with WAL mode & raw SQL in `database/schema.sql` and `database/seed.sql`)
+- **Notifications:** Python `smtplib` (Email) & `urllib` webhook / simulated SNS (SMS) dispatcher
+- **Analytics & DOLE Export:** Polars + Pandas + OpenPyXL (`.xlsx` & `.csv`)
+- **Testing:** Pytest + FastAPI `TestClient`
 
-## Intended users
+---
 
-- **Jobseekers and employers** submit service requests, review requirements, receive a queue number, and monitor queue progress.
-- **PESO staff** manage incoming requests, call the next applicant, and update transaction statuses.
-- **PESO administrators and LGUs** review transaction activity and use reports to understand service demand and busy periods.
+## Quick Start (No Docker or Node.js Needed)
 
-## Planned features
+### 1. Create Virtual Environment & Install Dependencies
+```powershell
+python -m venv .venv
+.venv\Scripts\pip install -r requirements.txt
+```
 
-- **Digital service requests:** Access a public portal, choose a PESO program or service, review its required documents, and submit information.
-- **Categorized queue numbers:** Generate a queue number for each successfully submitted request (for example, `P-001` for a job placement queue).
-- **Staff dashboard:** View requests, call the next eligible applicant, manage the queue, and update statuses such as `For Assessment` or `Referred`.
-- **Public queue monitor:** Show current and upcoming queue numbers, service counters, and announcements.
-- **Transaction records and reports:** Store request and status history and summarize transaction volumes, waiting times, and peak service hours.
-- **QR access:** Let applicants open the service portal by scanning a QR code.
+### 2. Run the Application
+```powershell
+.venv\Scripts\python run.py
+```
+*(SQLite automatically creates and seeds `data/serbisyoq.db` on first startup.)*
 
-## Typical workflow
+### 3. Open in Browser
+- **Public Ticketing Portal:** `http://127.0.0.1:8000/portal`
+  - **Tab 1 (`Application Form`):** Welcome screen → Application Form (Name, Date of Birth, Contact Number, Complete Address, Email, 9 Carmona PESO External Services + `Others:` with Automatic Categorizer) → Finalizing Confirmation (with Citizen's Charter documentary requirements & hover-expanding `× Cancel` button) → Ticket Showcase & Completed Thank-You screen.
+  - **Tab 2 (`Search Queue Number`):** Identifies the user's ticket letter and live position in line.
+- **Public TV Lobby Monitor:** `http://127.0.0.1:8000/monitor`
+  - Live Announcement bar, cascading images/videos stage, and 4 alternating Maroon & Forest Green queue cards.
+- **PESO Staff Admin Console:** `http://127.0.0.1:8000/admin`
+  - Default dev credentials: `admin` / `peso-admin-2026`
+  - Includes **Queue** management & filtering, **Categories** customization, **Monitor Display** image/video upload, and **Report** (Polars KPIs + DOLE `.xlsx`/`.csv` export).
 
-1. An applicant opens the portal and selects a PESO service.
-2. They review the service requirements, enter their information, and submit a request.
-3. The system saves the request and returns a categorized queue number.
-4. Staff manage the waiting queue and update the transaction as service progresses.
-5. The public monitor displays queue progress; completed transactions remain available for reporting and review.
+---
 
-## Proposed technology
+## Running Tests
+```powershell
+.venv\Scripts\python -m pytest -v
+```
 
-- **Language:** Python
-- **Web interface:** A Python web framework (framework selection is to be confirmed)
-- **Database:** SQLite
+---
 
-The implementation should be treated as a prototype until the framework, deployment approach, access controls, and data protection requirements are defined. Do not enter real applicant personal information into a development deployment.
+## Data Structures & Algorithms (DSA) Implemented (`app/dsa/structures.py`)
 
-## DSA project requirements
+- **Queue (`FifoQueue`):** Singly-linked FIFO queue per service letter (`O(1)` enqueue/dequeue).
+- **Stack (`UndoStack`):** Bounded LIFO stack storing recent staff actions for one-click Undo.
+- **Tree (`TicketTrie`):** Prefix tree (Trie) for `O(L)` search by ticket number or applicant name.
+- **Graph (`ServiceFlowGraph`):** Directed adjacency-list graph modeling PESO cross-service referrals.
+- **Array (`CounterSlotArray`):** Fixed-capacity indexed slot array for physical service counters.
+- **List (`TicketList`):** Ordered ticket collection supporting upsert and status filtering.
 
-The project is required to use the following data structure techniques. Their final roles should match the implementation:
-
-- **Stack:** Manage last-in, first-out actions where appropriate, such as a history of recent administrative actions.
-- **Queue:** Manage applicants in first-in, first-out service order.
-- **Trees:** Organize or search service or transaction records.
-- **Graph:** Represent the flow between selected services or service steps.
-- **Array:** Store fixed-size or indexed data used by the application.
-- **List:** Hold collections of requests or queue entries for processing and display.
-
-These describe the project's DSA requirements and intended use cases; they should be updated to reflect the final implementation.
-
-## Project status
-
-This README describes the intended system based on the project brief. Setup and run instructions will be added once the application framework and current implementation are available.
+---
 
 ## Project Development Team
 

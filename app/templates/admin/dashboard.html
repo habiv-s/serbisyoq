@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}SerbisyoQ Admin Dashboard — City PESO Carmona{% endblock %}
+{% block theme %}{{ prefs.appearance or 'light' }}{% endblock %}
+{% block sound_enabled %}{{ '1' if prefs.sound_enabled else '0' }}{% endblock %}
+{% block date_format %}{{ prefs.date_format or 'YYYY-MM-DD' }}{% endblock %}
+{% block ws_rooms %}{% if active_tab == 'queue' %}queue{% endif %}{% endblock %}
+
+{% block shell %}
+<div class="admin-shell">
+  <!-- Sidebar Menu (5 Modules) -->
+  <aside class="admin-sidebar">
+    <div>
+      <div class="admin-logo-box">SerbisyoQ</div>
+      <nav class="admin-nav">
+        <a href="/admin?tab=queue" class="admin-nav-link {% if active_tab == 'queue' %}active{% endif %}">
+          1. Queue Management
+        </a>
+        <a href="/admin?tab=analytics" class="admin-nav-link {% if active_tab == 'analytics' %}active{% endif %}">
+          2. Analytics &amp; Reports
+        </a>
+        {% if is_admin_user %}
+        <a href="/admin?tab=display" class="admin-nav-link {% if active_tab == 'display' %}active{% endif %}">
+          3. Live Display Settings
+        </a>
+        <a href="/admin?tab=services" class="admin-nav-link {% if active_tab == 'services' %}active{% endif %}">
+          4. Application Settings
+        </a>
+        <a href="/admin?tab=general" class="admin-nav-link {% if active_tab == 'general' %}active{% endif %}">
+          5. General Settings
+        </a>
+        {% endif %}
+      </nav>
+    </div>
+
+    <div class="admin-sidebar-footer">
+      <div style="display: flex; gap: 0.4rem;">
+        <a href="/portal" class="btn btn-outline btn-sm" style="flex: 1;">Portal</a>
+        <a href="/monitor" target="_blank" class="btn btn-outline btn-sm" style="flex: 1;">Live TV ↗</a>
+      </div>
+      <form method="post" action="/admin/logout" style="margin-top: 0.5rem;">
+        <button type="submit" class="btn btn-outline btn-sm" style="width: 100%; border-color: #d8b96b; color: #761522;">
+          Sign Out
+        </button>
+      </form>
+    </div>
+  </aside>
+
+  <!-- Global Header + Active Module Content -->
+  <div class="admin-main">
+    <header class="admin-header">
+      <div class="flex-row" style="gap: 0.85rem;">
+        <button type="button" id="sidebar-toggle-btn" class="sidebar-toggle-btn" title="Toggle Sidebar">
+          &#9776;
+        </button>
+        <div>
+          <h1 style="font-size: 1.25rem;">
+            SerbisyoQ Admin —
+            {% if active_tab == 'queue' %}Queue Management
+            {% elif active_tab == 'analytics' %}Analytics &amp; Reports
+            {% elif active_tab == 'display' %}Live Display Settings
+            {% elif active_tab == 'services' %}Application Settings
+            {% else %}General Settings{% endif %}
+          </h1>
+        </div>
+      </div>
+
+      <div class="header-meta-group">
+        <span class="header-pill">
+          🖥 {{ staff.assigned_counter_label or 'All Counters' }}
+        </span>
+        <span class="header-pill gold">
+          👤 {{ staff.full_name or staff.username }} ({{ staff.role }})
+        </span>
+        <span class="admin-clock" data-live-clock data-with-date="1" style="font-size: 0.92rem;">
+          --
+        </span>
+      </div>
+    </header>
+
+    <main class="admin-content">
+      {% if status_message %}
+      <div class="alert-info">{{ status_message }}</div>
+      {% endif %}
+      {% if error_message %}
+      <div class="alert-error">{{ error_message }}</div>
+      {% endif %}
+
+      {% if active_tab == 'queue' %}
+        {% include "admin/modules/queue.html" %}
+      {% elif active_tab == 'analytics' %}
+        {% include "admin/modules/analytics.html" %}
+      {% elif active_tab == 'display' %}
+        {% include "admin/modules/display.html" %}
+      {% elif active_tab == 'services' %}
+        {% include "admin/modules/services.html" %}
+      {% elif active_tab == 'general' %}
+        {% include "admin/modules/general.html" %}
+      {% endif %}
+    </main>
+  </div>
+</div>
+{% endblock %}

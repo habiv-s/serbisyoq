@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" data-theme="{% block theme %}light{% endblock %}">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{% block title %}SerbisyoQ — City PESO Carmona{% endblock %}</title>
+    <link rel="stylesheet" href="/static/css/app.css" />
+  </head>
+  <body
+    data-ws-rooms="{% block ws_rooms %}{% endblock %}"
+    data-watch-ticket="{% block watch_ticket %}{% endblock %}"
+    data-is-monitor="{% block is_monitor %}0{% endblock %}"
+    data-sound-enabled="{% block sound_enabled %}1{% endblock %}"
+    data-date-format="{% block date_format %}YYYY-MM-DD{% endblock %}"
+  >
+    {% block shell %}
+    <header class="portal-topbar">
+      <div class="portal-topbar-inner">
+        <a href="/portal" class="brand-link">
+          <span class="brand-badge">SQ</span>
+          <span>
+            <span class="brand-title">SerbisyoQ</span>
+            <span class="brand-sub">City PESO Carmona, Cavite</span>
+          </span>
+        </a>
+        <nav class="top-nav">
+          <a href="/portal">Public Portal</a>
+          <a href="/admin" class="nav-admin">PESO Staff Login</a>
+        </nav>
+      </div>
+    </header>
+    {% block content %}{% endblock %}
+    {% endblock %}
+    <script src="/static/js/live.js"></script>
+  </body>
+</html>

@@ -1,0 +1,394 @@
+{% extends "base.html" %}
+
+{% block ws_rooms %}{% if active_details or searched_details %}queue{% endif %}{% endblock %}
+{% block watch_ticket %}{% if active_details %}{{ active_details.ticket.queue_number }}{% elif searched_details %}{{ searched_details.ticket.queue_number }}{% endif %}{% endblock %}
+
+{% block content %}
+<main class="container-narrow">
+  <!-- Real-time "Your Turn" Dialog -->
+  <dialog id="turn-alert-dialog" class="sq-dialog turn-dialog">
+    <p style="margin: 0; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: #059669;">
+      🔔 Now Calling
+    </p>
+    <h2 id="turn-num" style="margin: 0.4rem 0; font-size: 3.2rem; font-weight: 900; color: #0f172a;">---</h2>
+    <p id="turn-counter" style="margin: 0.5rem 0; background: #ecfdf5; color: #065f46; padding: 0.65rem 1rem; border-radius: 0.75rem; font-size: 1.05rem; font-weight: 800;"></p>
+    <p id="turn-msg" style="font-size: 0.88rem; color: #475569; margin: 0.75rem 0 1.25rem;"></p>
+    <button type="button" class="btn btn-green" style="width: 100%;" onclick="location.reload()">
+      ✓ I'm On My Way
+    </button>
+  </dialog>
+
+  <!-- Cancel Form Confirmation Dialog -->
+  <dialog id="cancel-form-dialog" class="sq-dialog">
+    <h3 style="margin: 0; font-size: 1.15rem; color: #0f172a;">⚠️ Confirm Cancellation?</h3>
+    <p style="margin: 0.65rem 0 1.35rem; font-size: 0.88rem; color: #475569; line-height: 1.5;">
+      Are you sure you want to cancel your application? Choose Confirm if you noticed you do not have all required documents yet.
+    </p>
+    <div style="display: flex; justify-content: flex-end; gap: 0.6rem;">
+      <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('cancel-form-dialog').close()">
+        Keep Application
+      </button>
+      <a href="/portal" class="btn btn-danger btn-sm">Confirm Cancel</a>
+    </div>
+  </dialog>
+
+  {% if active_details %}
+  <!-- Cancel Generated Ticket Confirmation Dialog -->
+  <dialog id="cancel-ticket-dialog" class="sq-dialog">
+    <h3 style="margin: 0; font-size: 1.15rem; color: #0f172a;">⚠️ Cancel Ticket {{ active_details.ticket.queue_number | qnum }}?</h3>
+    <p style="margin: 0.65rem 0 1.35rem; font-size: 0.88rem; color: #475569; line-height: 1.5;">
+      Your slot will be removed from the waiting line so you can return once your required documents are complete.
+    </p>
+    <form method="post" action="/portal/cancel-ticket" style="display: flex; justify-content: flex-end; gap: 0.6rem;">
+      <input type="hidden" name="queue_number" value="{{ active_details.ticket.queue_number }}" />
+      <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('cancel-ticket-dialog').close()">
+        No, Go Back
+      </button>
+      <button type="submit" class="btn btn-danger btn-sm">Confirm Cancel</button>
+    </form>
+  </dialog>
+  {% endif %}
+
+  <!-- Top Tabs: Application Form | Search Queue Number -->
+  <div class="tab-switcher">
+    <a href="/portal?tab=apply" class="tab-btn {% if active_tab == 'apply' %}active{% endif %}">
+      🎫 Application Form
+    </a>
+    <a href="/portal?tab=search" class="tab-btn {% if active_tab == 'search' %}active{% endif %}">
+      🔍 Search Queue Number
+    </a>
+  </div>
+
+  {% if error %}
+  <div class="alert-error">{{ error }}</div>
+  {% endif %}
+
+  <!-- =======================================================================
+       TAB 1: APPLICATION FORM (Welcome -> Form -> Ticket Showcase)
+       ======================================================================= -->
+  {% if active_tab == 'apply' %}
+    {% if step == 'welcome' %}
+    <section class="welcome-card">
+      <div class="welcome-hero">
+        <span class="pill-eyebrow">Office of the City PESO Manager • Carmona, Cavite</span>
+        <h1>Welcome to SerbisyoQ</h1>
+        <p>
+          Digital queue management for Carmona City PESO Citizen's Charter (2026) external services—with instant document checklists and SNS &amp; Email notifications.
+        </p>
+      </div>
+      <div class="welcome-body">
+        <div class="steps-grid">
+          <div class="step-tile">
+            <h3>1. Fill Out Form</h3>
+            <p>Enter your Name, Date of Birth, Contact Number, Complete Address, Email, and Purpose of Visit.</p>
+          </div>
+          <div class="step-tile">
+            <h3>2. Check Citizen's Charter Docs</h3>
+            <p>Review the exact documentary requirements &amp; issuing offices—or cancel if you need time to prepare them.</p>
+          </div>
+          <div class="step-tile">
+            <h3>3. Get Ticket &amp; Alerts</h3>
+            <p>Receive your queue number and full document list via SNS (SMS) &amp; Email.</p>
+          </div>
+        </div>
+
+        <div class="flex-row" style="justify-content: center; margin-top: 1.8rem;">
+          <a href="/portal?step=form" class="btn btn-maroon btn-lg">
+            🎫 Get Ticket &rarr;
+          </a>
+          {% if saved_details and saved_details.ticket %}
+          <a href="/portal?ticket={{ saved_details.ticket.queue_number }}" class="btn btn-cream-outline">
+            View Active Ticket ({{ saved_details.ticket.queue_number | qnum }})
+          </a>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    {% elif step == 'form' %}
+    <section class="card">
+      <div class="flex-between" style="border-bottom: 1px solid #f1f5f9; padding-bottom: 1rem; margin-bottom: 1.25rem;">
+        <div>
+          <h2 style="margin: 0; font-size: 1.3rem; color: #761522;">PESO Application Form</h2>
+          <p style="margin: 0.2rem 0 0; font-size: 0.78rem; color: #64748b;">
+            City PESO Carmona, Cavite — Citizen's Charter (2026) Service Intake
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn-cancel-x"
+          title="Cancel Application"
+          onclick="document.getElementById('cancel-form-dialog').showModal()"
+        >
+          <span class="x-glyph">&times;</span>
+          <span class="x-label">Cancel</span>
+        </button>
+      </div>
+
+      <form method="post" action="/portal/review" class="form-stack">
+        <div class="grid-2">
+          <div>
+            <label class="field-label">Name <span class="field-hint">(Full Name / Company)</span></label>
+            <input
+              type="text"
+              name="applicant_name"
+              required
+              value="{{ form_values.applicant_name }}"
+              placeholder="e.g. Juan M. Dela Cruz"
+              class="input"
+            />
+          </div>
+          <div>
+            <label class="field-label">Date of Birth <span class="field-hint">(Optional)</span></label>
+            <input
+              type="date"
+              name="date_of_birth"
+              value="{{ form_values.date_of_birth }}"
+              class="input"
+            />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div>
+            <label class="field-label">Contact Number</label>
+            <input
+              type="tel"
+              name="phone_number"
+              required
+              value="{{ form_values.phone_number }}"
+              placeholder="e.g. 09171234567"
+              class="input"
+            />
+          </div>
+          <div>
+            <label class="field-label">Email Address</label>
+            <input
+              type="email"
+              name="email"
+              required
+              value="{{ form_values.email }}"
+              placeholder="e.g. juan.delacruz@gmail.com"
+              class="input"
+            />
+          </div>
+        </div>
+
+        <!-- Complete Address -->
+        <div class="card-muted">
+          <div style="font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #761522; margin-bottom: 0.65rem;">
+            Complete Address
+          </div>
+          <div class="grid-2">
+            <div>
+              <label class="field-label">Address (House / Unit / Blk &amp; Lot)</label>
+              <input
+                type="text"
+                name="address_line"
+                required
+                value="{{ form_values.address_line }}"
+                placeholder="e.g. Blk 4 Lot 12 Phase 2"
+                class="input"
+              />
+            </div>
+            <div>
+              <label class="field-label">Street</label>
+              <input
+                type="text"
+                name="street"
+                required
+                value="{{ form_values.street }}"
+                placeholder="e.g. J.M. Loyola Street"
+                class="input"
+              />
+            </div>
+            <div>
+              <label class="field-label">Barangay</label>
+              <input
+                type="text"
+                name="barangay"
+                required
+                value="{{ form_values.barangay }}"
+                placeholder="e.g. Brgy. Maduya"
+                class="input"
+              />
+            </div>
+            <div>
+              <label class="field-label">City / Municipality</label>
+              <input
+                type="text"
+                name="city"
+                required
+                value="{{ form_values.city }}"
+                placeholder="e.g. Carmona, Cavite"
+                class="input"
+              />
+            </div>
+          </div>
+        </div>
+
+        <!-- Purpose of Visit (9 Carmona PESO External Services + Others:) -->
+        <div>
+          <label class="field-label">Purpose of Visit <span class="field-hint">(PESO External Services)</span></label>
+          <select id="purpose-select" name="purpose_choice" class="input">
+            {% for cat in selectable_purposes %}
+            <option value="{{ cat.code }}" {% if form_values.purpose_choice == cat.code %}selected{% endif %}>
+              {{ loop.index }}. {{ cat.name }} [{{ cat.code }}]
+            </option>
+            {% endfor %}
+            <option value="OTHERS" {% if form_values.purpose_choice == 'OTHERS' %}selected{% endif %}>
+              Others: (Please specify)
+            </option>
+          </select>
+        </div>
+
+        <div id="others-box" class="card-cream" style="display: none;">
+          <label class="field-label" style="color: #761522; text-transform: uppercase; font-size: 0.75rem;">
+            Others: Please Specify Your Purpose of Visit
+          </label>
+          <textarea
+            name="other_purpose_text"
+            rows="3"
+            placeholder="e.g. Applying for DOLE-SPES summer job, distressed OFW assistance, unpaid wages complaint..."
+            class="input"
+          >{{ form_values.other_purpose_text }}</textarea>
+          <p style="margin: 0.45rem 0 0; font-size: 0.76rem; color: #755a55;">
+            ✨ Automatic Categorizer will route your request to the matching PESO service and show its required documents on the next step.
+          </p>
+        </div>
+
+        <!-- Dynamic Documentary Requirements Preview per Selected Service -->
+        {% for cat in selectable_purposes %}
+        <div data-docs-for="{{ cat.code }}" class="card-cream" style="display: none;">
+          <div style="font-size: 0.75rem; font-weight: 800; text-transform: uppercase; color: #761522;">
+            Documentary Requirements &amp; Issuing Offices ({{ cat.name }})
+          </div>
+          <ul class="docs-list">
+            {% for doc in cat.required_docs %}
+            <li>{{ doc }}</li>
+            {% endfor %}
+          </ul>
+        </div>
+        {% endfor %}
+
+        <!-- Action Row: Hover-Expanding (×) Cancel on left, Submit on right -->
+        <div class="flex-between" style="padding-top: 0.5rem;">
+          <button
+            type="button"
+            class="btn-cancel-x"
+            title="Cancel (Missing Documents)"
+            onclick="document.getElementById('cancel-form-dialog').showModal()"
+          >
+            <span class="x-glyph">&times;</span>
+            <span class="x-label">Cancel</span>
+          </button>
+
+          <button type="submit" class="btn btn-maroon">
+            Submit &rarr;
+          </button>
+        </div>
+      </form>
+    </section>
+
+    {% elif step == 'ticket' and active_details %}
+    <section class="form-stack">
+      {% set details = active_details %}
+      {% set allow_cancel = True %}
+      {% set show_start_new = True %}
+      {% include "partials/ticket_card.html" %}
+
+      <div class="flex-between">
+        <a href="/portal" class="btn btn-outline btn-sm">&larr; Back to Welcome</a>
+        {% if active_details.ticket.status != 'WAITING' %}
+        <a href="/portal/clear" class="btn btn-maroon btn-sm">Start a New Ticket Request</a>
+        {% endif %}
+      </div>
+    </section>
+    {% endif %}
+
+  <!-- =======================================================================
+       TAB 2: SEARCH QUEUE NUMBER
+       ======================================================================= -->
+  {% else %}
+    <section class="form-stack">
+      <div class="card">
+        <h2 style="margin: 0; font-size: 1.28rem; color: #761522;">Search Queue Number</h2>
+        <p style="margin: 0.25rem 0 0; font-size: 0.8rem; color: #64748b;">
+          Enter your ticket number (e.g. <code>J 001</code>, <code>R 002</code>, or <code>P-001</code>) to check your ticket letter and exact position in line.
+        </p>
+
+        <form method="get" action="/portal" class="flex-row" style="margin-top: 1rem;">
+          <input type="hidden" name="tab" value="search" />
+          <input
+            type="text"
+            name="q"
+            required
+            value="{{ search_query }}"
+            placeholder="Enter Queue Number (e.g. R 001)"
+            class="input"
+            style="flex: 1; text-transform: uppercase; font-weight: 700;"
+          />
+          <button type="submit" class="btn btn-maroon">🔍 Check Position</button>
+        </form>
+      </div>
+
+      {% if searched_details %}
+      <div class="card-cream" style="border-width: 2px; border-color: #761522;">
+        <div class="grid-3">
+          <div>
+            <div style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #8b6f4e;">
+              Identified Queue Number
+            </div>
+            <div style="margin-top: 0.25rem; font-size: 2rem; font-weight: 900; color: #761522;">
+              {{ searched_details.ticket.queue_number | qnum }}
+            </div>
+          </div>
+          <div>
+            <div style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #8b6f4e;">
+              Current Ticket Letter
+            </div>
+            <div style="margin-top: 0.25rem; font-size: 1.25rem; font-weight: 900;">
+              Letter {{ searched_details.ticket.category_code }}
+            </div>
+            <div style="font-size: 0.76rem; color: #755a55;">{{ searched_details.ticket.category_name }}</div>
+          </div>
+          <div>
+            <div style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; color: #8b6f4e;">
+              Position on Letter {{ searched_details.ticket.category_code }}
+            </div>
+            <div style="margin-top: 0.25rem; font-size: 1.5rem; font-weight: 900; color: #0d4a27;">
+              {% if searched_details.ticket.status == 'WAITING' %}
+                #{{ searched_details.position_in_letter }} in line
+              {% else %}
+                {{ searched_details.ticket.status }}
+              {% endif %}
+            </div>
+            {% if searched_details.ticket.status == 'WAITING' %}
+            <div style="font-size: 0.76rem; color: #755a55;">
+              {% if searched_details.ahead_count == 0 %}
+                You are next to be called!
+              {% else %}
+                {{ searched_details.ahead_count }} applicant(s) ahead of you
+              {% endif %}
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      {% set details = searched_details %}
+      {% set allow_cancel = False %}
+      {% set show_start_new = False %}
+      {% include "partials/ticket_card.html" %}
+      {% else %}
+      <div class="card" style="text-align: center; border-style: dashed; padding: 2.5rem 1.5rem;">
+        <p style="margin: 0; font-weight: 700; color: #334155;">Enter your queue number above</p>
+        <p style="margin: 0.3rem 0 0; font-size: 0.8rem; color: #64748b;">
+          We will show your current ticket letter, exact position in line, live queue order, and Citizen's Charter documentary requirements.
+        </p>
+      </div>
+      {% endif %}
+    </section>
+  {% endif %}
+</main>
+{% endblock %}

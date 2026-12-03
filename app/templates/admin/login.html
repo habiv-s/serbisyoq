@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+
+{% block title %}PESO Staff & Admin Login — SerbisyoQ{% endblock %}
+
+{% block shell %}
+<div style="min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #fdf6dc; padding: 1rem;">
+  <form
+    method="post"
+    action="/admin/login"
+    style="width: 100%; max-width: 430px; background: #fff; border: 1px solid #dfc98a; border-radius: 1.2rem; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.08);"
+  >
+    <div style="background: #761522; color: #fff; padding: 1.35rem 1.5rem;">
+      <h1 style="margin: 0; font-size: 1.3rem; font-weight: 800;">SerbisyoQ Admin Dashboard</h1>
+      <p style="margin: 0.25rem 0 0; font-size: 0.78rem; color: #f5c16c;">
+        City PESO Carmona — Central Control Panel
+      </p>
+    </div>
+
+    <div class="form-stack" style="padding: 1.5rem;">
+      <input type="hidden" name="next_url" value="{{ next_url or '' }}" />
+      <div style="font-size: 0.76rem; color: #755a55; line-height: 1.5;">
+        <div><strong>Administrator:</strong> <code>admin</code> / <code>peso-admin-2026</code></div>
+        <div><strong>PESO Staff:</strong> <code>staff</code> / <code>peso-staff-2026</code></div>
+      </div>
+
+      {% if error %}
+      <div class="alert-error" style="margin: 0;">{{ error }}</div>
+      {% endif %}
+
+      <div>
+        <label class="field-label" style="color: #5e161e;">Username</label>
+        <input type="text" name="username" required value="{{ default_username }}" class="input" />
+      </div>
+
+      <div>
+        <label class="field-label" style="color: #5e161e;">Password</label>
+        <input type="password" name="password" required value="peso-admin-2026" class="input" />
+      </div>
+
+      <button type="submit" class="btn btn-maroon" style="width: 100%;">Sign In</button>
+
+      <div style="text-align: center; font-size: 0.78rem; color: #64748b;">
+        <a href="/portal" style="text-decoration: underline;">&larr; Back to Public Portal</a>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}

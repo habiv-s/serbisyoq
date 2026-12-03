@@ -1,0 +1,185 @@
+<!-- =========================================================================
+     MODULE D: APPLICATION SETTINGS (Services, Sequential Prefixes, Portal Rules)
+     ========================================================================= -->
+<div class="form-stack">
+  <!-- Edit Service Dialog -->
+  <dialog id="edit-service-dialog" class="sq-dialog" style="max-width: 540px;">
+    <h3 style="margin: 0; font-size: 1.15rem; color: #761522;">✎ Edit Service Category</h3>
+    <form id="edit-service-form" method="post" action="" class="form-stack" style="margin-top: 1rem;">
+      <div>
+        <label class="field-label">Service Name</label>
+        <input id="es-name" type="text" name="name" required class="input" />
+      </div>
+      <div>
+        <label class="field-label">Description</label>
+        <input id="es-desc" type="text" name="description" class="input" />
+      </div>
+      <div class="grid-2">
+        <div>
+          <label class="field-label">Processing Minutes</label>
+          <input id="es-mins" type="number" name="processing_minutes" min="1" max="1440" class="input" />
+        </div>
+        <div>
+          <label class="field-label">Display Time Label</label>
+          <input id="es-label" type="text" name="processing_time_label" class="input" />
+        </div>
+      </div>
+      <div>
+        <label class="field-label">Required Documents (one per line)</label>
+        <textarea id="es-docs" name="required_docs_text" rows="4" class="input"></textarea>
+      </div>
+      <label style="font-size: 0.82rem; font-weight: 700;">
+        <input id="es-tv" type="checkbox" name="show_on_monitor" value="1" />
+        Show card on Public TV Monitor
+      </label>
+      <div style="display: flex; justify-content: flex-end; gap: 0.5rem;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('edit-service-dialog').close()">Cancel</button>
+        <button type="submit" class="btn btn-maroon btn-sm">Save Changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Add New Service Category -->
+  <form method="post" action="/admin/services/create" class="card-cream form-stack">
+    <div class="flex-between">
+      <div>
+        <h2 style="margin: 0; font-size: 1.05rem; color: #761522;">+ Add Public Registration Service</h2>
+        <p style="margin: 0.2rem 0 0; font-size: 0.78rem; color: #755a55;">
+          Next auto-assigned sequential ticket prefix: <strong>{{ suggested_prefix }}</strong> (generates <code>{{ suggested_prefix }}-001</code>, <code>{{ suggested_prefix }}-002</code>...).
+          Services appear on <code>/portal</code> only when active AND assigned to an online counter.
+        </p>
+      </div>
+    </div>
+
+    <div class="grid-4">
+      <div>
+        <label class="field-label">Ticket Prefix <span class="field-hint">(Auto: {{ suggested_prefix }})</span></label>
+        <input type="text" name="code" value="{{ suggested_prefix }}" maxlength="5" class="input" style="text-transform: uppercase; font-weight: 800;" />
+      </div>
+      <div>
+        <label class="field-label">Service Name</label>
+        <input type="text" name="name" required placeholder="e.g. Career Coaching &amp; Counseling" class="input" />
+      </div>
+      <div>
+        <label class="field-label">Processing Minutes</label>
+        <input type="number" name="processing_minutes" value="30" min="1" max="1440" class="input" />
+      </div>
+      <div>
+        <label class="field-label">Time Label (optional)</label>
+        <input type="text" name="processing_time_label" placeholder="e.g. 30 minutes" class="input" />
+      </div>
+    </div>
+
+    <div>
+      <label class="field-label">Description</label>
+      <input type="text" name="description" placeholder="Short description shown to staff..." class="input" />
+    </div>
+
+    <div>
+      <label class="field-label">Required Citizen's Charter Documents (one per line)</label>
+      <textarea name="required_docs_text" rows="2" placeholder="Valid Government-Issued ID (1 photocopy)" class="input"></textarea>
+    </div>
+
+    <div class="flex-between">
+      <label style="font-size: 0.82rem; font-weight: 700; color: #5e161e;">
+        <input type="checkbox" name="show_on_monitor" value="1" checked />
+        Include on Public TV Monitor cards
+      </label>
+      <button type="submit" class="btn btn-maroon btn-sm">+ Add Service Category</button>
+    </div>
+  </form>
+
+  <!-- Service Categories Table -->
+  <div style="overflow-x: auto;">
+    <table class="ledger-table">
+      <thead>
+        <tr>
+          <th>Prefix</th>
+          <th>Service Name &amp; Processing</th>
+          <th>Portal Availability</th>
+          <th>TV Card</th>
+          <th>Status</th>
+          <th style="text-align: right;">Manage</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for cat in all_categories %}
+        <tr style="{% if not cat.is_active %}opacity: 0.58;{% endif %}">
+          <td>
+            <span style="background: #761522; color: #f5c16c; padding: 0.25rem 0.65rem; border-radius: 0.45rem; font-weight: 800;">
+              {{ cat.code }}-001
+            </span>
+          </td>
+          <td>
+            <div style="font-weight: 700;">{{ cat.name }}</div>
+            <div style="font-size: 0.75rem; color: #64748b;">
+              {{ cat.processing_time_label }} • {{ cat.required_docs | length }} doc(s) • {{ cat.ticket_count }} historical ticket(s)
+            </div>
+          </td>
+          <td>
+            {% if cat.portal_visible %}
+              <span class="status-badge status-COMPLETED">✓ Live on Portal</span>
+            {% elif not cat.is_active %}
+              <span class="status-badge status-CANCELLED">Category Inactive</span>
+            {% else %}
+              <span class="status-badge status-WAITING" title="Assign an ONLINE counter in Module A to show on Portal">⚠ No Active Counter</span>
+            {% endif %}
+          </td>
+          <td>
+            <form method="post" action="/admin/services/{{ cat.id }}/toggle">
+              <input type="hidden" name="field" value="show_on_monitor" />
+              <button type="submit" class="btn btn-sm {% if cat.show_on_monitor %}btn-green{% else %}btn-outline{% endif %}">
+                {{ 'Shown' if cat.show_on_monitor else 'Hidden' }}
+              </button>
+            </form>
+          </td>
+          <td>
+            <form method="post" action="/admin/services/{{ cat.id }}/toggle">
+              <input type="hidden" name="field" value="is_active" />
+              <button type="submit" class="btn btn-sm {% if cat.is_active %}btn-gold{% else %}btn-outline{% endif %}">
+                {{ 'Active' if cat.is_active else 'Inactive' }}
+              </button>
+            </form>
+          </td>
+          <td style="text-align: right;">
+            <div class="flex-row" style="justify-content: flex-end; gap: 0.35rem;">
+              <button
+                type="button"
+                class="btn btn-outline btn-sm"
+                data-id="{{ cat.id }}"
+                data-name="{{ cat.name }}"
+                data-desc="{{ cat.description }}"
+                data-mins="{{ cat.processing_minutes }}"
+                data-label="{{ cat.processing_time_label }}"
+                data-docs="{{ cat.required_docs | join('\n') }}"
+                data-tv="{{ '1' if cat.show_on_monitor else '0' }}"
+                onclick="
+                  const b = this;
+                  document.getElementById('edit-service-form').action = '/admin/services/' + b.dataset.id + '/edit';
+                  document.getElementById('es-name').value = b.dataset.name;
+                  document.getElementById('es-desc').value = b.dataset.desc;
+                  document.getElementById('es-mins').value = b.dataset.mins;
+                  document.getElementById('es-label').value = b.dataset.label;
+                  document.getElementById('es-docs').value = b.dataset.docs;
+                  document.getElementById('es-tv').checked = (b.dataset.tv === '1');
+                  document.getElementById('edit-service-dialog').showModal();
+                "
+              >✎ Edit</button>
+
+              {% if cat.ticket_count > 0 %}
+              <button type="button" class="btn btn-outline btn-sm" disabled title="Protected: has {{ cat.ticket_count }} historical record(s). Deactivate instead.">
+                🔒
+              </button>
+              {% else %}
+              <form method="post" action="/admin/services/{{ cat.id }}/delete" onsubmit="return confirm('Permanently delete unused service [{{ cat.code }}]?')">
+                <button type="submit" class="btn btn-danger btn-sm" title="Delete unused category">🗑</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>

@@ -1,1 +1,0 @@
-# SerbisyoQ analytics pipelines package

@@ -1,0 +1,265 @@
+<!-- =========================================================================
+     MODULE C: LIVE DISPLAY SETTINGS (Edit Draft -> Preview -> Confirm -> Publish)
+     ========================================================================= -->
+{% set meta = snapshot.monitor_meta or {} %}
+<div class="form-stack">
+  <!-- Confirm Publish Modal (Core Business Rule #3: Draft Isolation) -->
+  <dialog id="publish-tv-dialog" class="sq-dialog">
+    <h3 style="margin: 0; font-size: 1.15rem; color: #0d4a27;">📡 Publish Draft to Live PESO TV?</h3>
+    <p style="margin: 0.5rem 0 1.2rem; font-size: 0.85rem; color: #475569; line-height: 1.5;">
+      Confirming will push your current Draft announcement, timing, and active playlist to all live lobby TV monitors (<code>/monitor</code>) immediately.
+    </p>
+    <form method="post" action="/admin/display/publish" style="display: flex; justify-content: flex-end; gap: 0.5rem;">
+      <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('publish-tv-dialog').close()">Keep Editing Draft</button>
+      <button type="submit" class="btn btn-green btn-sm">✓ Confirm &amp; Publish to TV</button>
+    </form>
+  </dialog>
+
+  <!-- Publishing Workflow Status Bar -->
+  <div class="card-cream flex-between" style="border-width: 2px; border-color: {% if meta.has_unpublished_changes %}#c49a28{% else %}#0d4a27{% endif %};">
+    <div>
+      <div style="font-size: 0.75rem; font-weight: 800; text-transform: uppercase; color: #761522;">
+        Publishing Workflow: 1. Edit Draft &rarr; 2. Inspect Preview &rarr; 3. Confirm &rarr; 4. Publish
+      </div>
+      <div style="margin-top: 0.25rem; font-size: 0.85rem;">
+        {% if meta.has_unpublished_changes %}
+          <strong style="color: #b45309;">● Unpublished Draft Changes Pending</strong> — Public TV still shows the last published version.
+        {% else %}
+          <strong style="color: #0d4a27;">✓ Draft Matches Live TV</strong>
+          {% if meta.published_at %}(Last published {{ meta.published_at }} by {{ meta.published_by }}){% endif %}
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="flex-row">
+      <a href="/monitor" target="_blank" class="btn btn-outline btn-sm">Open Public Live TV ↗</a>
+      <button
+        type="button"
+        class="btn btn-green"
+        onclick="document.getElementById('publish-tv-dialog').showModal()"
+      >📡 Publish to TV</button>
+    </div>
+  </div>
+
+  <!-- Live Draft Preview Frame -->
+  <div class="card form-stack">
+    <div class="flex-between">
+      <h3 style="margin: 0; font-size: 0.98rem; color: #761522;">🖥 Live Draft Preview (Isolated from Public TV)</h3>
+      <a href="/monitor?preview=draft" target="_blank" class="btn btn-outline btn-sm">Full-Screen Draft Preview ↗</a>
+    </div>
+    <div class="preview-frame-wrap">
+      <iframe src="/monitor?preview=draft" title="Draft TV Monitor Preview"></iframe>
+    </div>
+  </div>
+
+  <!-- Draft Announcement, Transitions, Queue Panels & Audio Settings -->
+  <form method="post" action="/admin/display/draft-settings" class="card form-stack">
+    <h3 style="margin: 0; font-size: 0.98rem; color: #761522;">
+      🎛 Draft Display, Queue Panels, Transitions &amp; Voice Audio Settings
+    </h3>
+
+    <div class="grid-2">
+      <div style="grid-column: 1 / -1;">
+        <label class="field-label">Draft Announcement Banner Text</label>
+        <input
+          type="text"
+          name="draft_announcement"
+          required
+          value="{{ meta.draft_announcement or snapshot.monitor_settings.announcement_text }}"
+          class="input"
+        />
+      </div>
+    </div>
+
+    <div class="grid-4">
+      <div>
+        <label class="field-label">Image Transition Effect</label>
+        {% set cur_fx = meta.draft_transition_effect or 'cascade' %}
+        <select name="draft_transition_effect" class="input">
+          <option value="cascade" {% if cur_fx == 'cascade' %}selected{% endif %}>Cascading Slide</option>
+          <option value="fade" {% if cur_fx == 'fade' %}selected{% endif %}>Smooth Crossfade</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="field-label">Displayed Queue Panels (1–8)</label>
+        {% set cur_panels = meta.draft_panel_count or 4 %}
+        <input
+          type="number"
+          name="draft_panel_count"
+          min="1"
+          max="8"
+          value="{{ cur_panels }}"
+          class="input"
+        />
+      </div>
+
+      <div>
+        <label class="field-label">Default Slide Duration (sec)</label>
+        <input
+          type="number"
+          name="draft_slide_seconds"
+          min="3"
+          max="120"
+          value="{{ meta.draft_slide_seconds or snapshot.monitor_settings.slide_duration_seconds or 8 }}"
+          class="input"
+        />
+      </div>
+
+      <div>
+        <label class="field-label">Alert Chime Style</label>
+        {% set cur_chime = meta.draft_chime_style or 'chime' %}
+        <select name="draft_chime_style" class="input">
+          <option value="chime" {% if cur_chime == 'chime' %}selected{% endif %}>🔔 Two-Tone Bell</option>
+          <option value="airport" {% if cur_chime == 'airport' %}selected{% endif %}>🎵 Three-Note Chime</option>
+          <option value="none" {% if cur_chime == 'none' %}selected{% endif %}>🔇 Muted</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="flex-between">
+      {% set cur_voice = meta.draft_voice_enabled if meta.draft_voice_enabled is not none else 1 %}
+      <label style="font-size: 0.84rem; font-weight: 700;">
+        <input type="checkbox" name="draft_voice_enabled" value="1" {% if cur_voice %}checked{% endif %} />
+        🗣️ Automatically Announce Called Ticket Numbers with Voice Synthesis
+      </label>
+      <button type="submit" class="btn btn-maroon btn-sm">💾 Save Draft Settings</button>
+    </div>
+  </form>
+
+  <!-- Media Manager: Upload File OR Add Validated URL -->
+  <div class="grid-2">
+    <form method="post" action="/admin/display/media/upload" enctype="multipart/form-data" class="card form-stack">
+      <h3 style="margin: 0; font-size: 0.96rem; color: #761522;">📤 Upload Image or Video to Draft</h3>
+      <div class="grid-2">
+        <div>
+          <label class="field-label">Title</label>
+          <input type="text" name="title" placeholder="e.g. Carmona Job Fair" class="input" />
+        </div>
+        <div>
+          <label class="field-label">Duration (sec)</label>
+          <input type="number" name="duration_seconds" value="8" min="3" max="300" class="input" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label class="field-label">Schedule Start <span class="field-hint">(Optional)</span></label>
+          <input type="date" name="schedule_start" class="input" />
+        </div>
+        <div>
+          <label class="field-label">Schedule End <span class="field-hint">(Optional)</span></label>
+          <input type="date" name="schedule_end" class="input" />
+        </div>
+      </div>
+      <div>
+        <label class="field-label">File (JPG, PNG, WebP, GIF, MP4, WebM, OGG)</label>
+        <input type="file" name="file" required accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/ogg" class="input" />
+      </div>
+      <button type="submit" class="btn btn-maroon" style="width: 100%;">Add File to Draft Playlist</button>
+    </form>
+
+    <form method="post" action="/admin/display/media/url" class="card form-stack">
+      <h3 style="margin: 0; font-size: 0.96rem; color: #761522;">🔗 Add External Media URL to Draft</h3>
+      <div class="grid-3">
+        <div>
+          <label class="field-label">Title</label>
+          <input type="text" name="title" required placeholder="LGU Advisory" class="input" />
+        </div>
+        <div>
+          <label class="field-label">Type</label>
+          <select name="media_type" class="input">
+            <option value="image">Image</option>
+            <option value="video">Video</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Duration (sec)</label>
+          <input type="number" name="duration_seconds" value="8" min="3" max="300" class="input" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label class="field-label">Schedule Start</label>
+          <input type="date" name="schedule_start" class="input" />
+        </div>
+        <div>
+          <label class="field-label">Schedule End</label>
+          <input type="date" name="schedule_end" class="input" />
+        </div>
+      </div>
+      <div>
+        <label class="field-label">Validated URL</label>
+        <input type="url" name="url" required placeholder="https://example.com/poster.png" class="input" />
+      </div>
+      <button type="submit" class="btn btn-gold" style="width: 100%;">Add URL to Draft Playlist</button>
+    </form>
+  </div>
+
+  <!-- Playlist Controls (Order, Duration, Schedule, Status, Remove) -->
+  <div class="card form-stack">
+    <h3 style="margin: 0; font-size: 0.98rem; color: #761522;">🎞 Draft Playlist Controls ({{ draft_media | length }} items)</h3>
+    {% if draft_media %}
+    <div style="overflow-x: auto;">
+      <table class="ledger-table">
+        <thead>
+          <tr>
+            <th>Preview</th>
+            <th>Title &amp; Type</th>
+            <th>Order</th>
+            <th>Duration (s)</th>
+            <th>Schedule Window</th>
+            <th>Active</th>
+            <th style="text-align: right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in draft_media %}
+          <tr>
+            <td style="width: 90px;">
+              {% if item.media_type == 'video' %}
+                <video src="{{ item.url }}" muted style="width: 78px; height: 48px; object-fit: cover; border-radius: 6px;"></video>
+              {% else %}
+                <img src="{{ item.url }}" alt="{{ item.title }}" style="width: 78px; height: 48px; object-fit: cover; border-radius: 6px;" />
+              {% endif %}
+            </td>
+            <td>
+              <form id="pl-form-{{ item.id }}" method="post" action="/admin/display/media/{{ item.id }}/update"></form>
+              <div style="font-weight: 700;">{{ item.title }}</div>
+              <div style="font-size: 0.72rem; color: #64748b; text-transform: uppercase;">{{ item.media_type }}</div>
+            </td>
+            <td>
+              <input form="pl-form-{{ item.id }}" type="number" name="display_order" value="{{ item.display_order }}" class="input" style="width: 70px;" />
+            </td>
+            <td>
+              <input form="pl-form-{{ item.id }}" type="number" name="duration_seconds" value="{{ item.duration_seconds or 8 }}" min="3" max="300" class="input" style="width: 78px;" />
+            </td>
+            <td>
+              <div class="flex-row" style="gap: 0.3rem;">
+                <input form="pl-form-{{ item.id }}" type="date" name="schedule_start" value="{{ item.schedule_start }}" class="input" style="width: 135px; font-size: 0.76rem;" />
+                <span>–</span>
+                <input form="pl-form-{{ item.id }}" type="date" name="schedule_end" value="{{ item.schedule_end }}" class="input" style="width: 135px; font-size: 0.76rem;" />
+              </div>
+            </td>
+            <td>
+              <input form="pl-form-{{ item.id }}" type="checkbox" name="is_active" value="1" {% if item.is_active %}checked{% endif %} />
+            </td>
+            <td style="text-align: right;">
+              <div class="flex-row" style="justify-content: flex-end; gap: 0.3rem;">
+                <button form="pl-form-{{ item.id }}" type="submit" class="btn btn-maroon btn-sm">Save</button>
+                <form method="post" action="/admin/display/media/{{ item.id }}/delete" onsubmit="return confirm('Remove this media item from the draft playlist?')">
+                  <button type="submit" class="btn btn-danger btn-sm">🗑</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p style="margin: 0; font-size: 0.84rem; color: #64748b;">
+      Draft playlist is empty. Default PESO Carmona informational slides will display until you add media above.
+    </p>
+    {% endif %}
+  </div>
+</div>

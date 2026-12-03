@@ -34,6 +34,8 @@ export const api = {
     request('/tickets', { method: 'POST', body: JSON.stringify(payload) }),
   getTicketStatus: (queueNumber) =>
     request(`/tickets/${encodeURIComponent(queueNumber)}`),
+  cancelApplicantTicket: (queueNumber) =>
+    request(`/tickets/${encodeURIComponent(queueNumber)}/cancel`, { method: 'POST' }),
   getMonitor: () => request('/monitor'),
   getMonitorConfig: () => request('/monitor/config'),
   getCounters: () => request('/counters'),

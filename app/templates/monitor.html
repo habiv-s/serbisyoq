@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+
+{% block title %}SerbisyoQ TV Display Monitor (Private PESO Interface){% endblock %}
+{% block ws_rooms %}{% if not is_preview %}queue,monitor{% endif %}{% endblock %}
+{% block is_monitor %}1{% endblock %}
+{% block sound_enabled %}{{ '1' if sound_enabled else '0' }}{% endblock %}
+{% block date_format %}{{ prefs.date_format or 'YYYY-MM-DD' }}{% endblock %}
+
+{% block shell %}
+{% set cols = [panel_count, 4] | min %}
+<div
+  class="monitor-shell"
+  data-chime-style="{{ settings.chime_style or 'chime' }}"
+  data-voice-enabled="{{ '1' if settings.voice_enabled else '0' }}"
+  data-default-banner="{{ settings.announcement_text }}"
+>
+  <!-- Top Maroon Bar with Forest Green Bottom Border -->
+  <header class="monitor-header">
+    <div class="monitor-header-left">
+      <h1>Announcement</h1>
+      {% if is_preview %}
+      <span style="background: #f59e0b; color: #000; padding: 0.2rem 0.6rem; border-radius: 0.4rem; font-size: 0.72rem; font-weight: 900;">
+        DRAFT PREVIEW
+      </span>
+      {% endif %}
+      <span id="monitor-live-banner" class="monitor-banner-pill">
+        {{ settings.announcement_text }}
+      </span>
+    </div>
+
+    <div class="flex-row" style="gap: 0.6rem; flex-shrink: 0;">
+      <span class="monitor-clock-btn" data-live-clock data-with-date="1" style="cursor: default;">
+        --
+      </span>
+      <button
+        type="button"
+        class="monitor-ctrl-btn"
+        title="Test Alert Sound &amp; Voice Announcement"
+        onclick="window.serbisyoqTestMonitorAudio && window.serbisyoqTestMonitorAudio()"
+      >
+        🔊 Test Audio
+      </button>
+      {% if not is_preview %}
+      <button
+        type="button"
+        id="fullscreen-toggle-btn"
+        class="monitor-ctrl-btn"
+        title="Toggle Full-Screen TV Mode"
+      >
+        ⛶ Full Screen
+      </button>
+      {% endif %}
+    </div>
+  </header>
+
+  <!-- Main Media Stage (Cascading / Fading Images & Video Playback) + Adjustable Queue Panels -->
+  <div class="monitor-body">
+    <section
+      class="monitor-stage"
+      data-slideshow
+      data-effect="{{ settings.transition_effect or 'cascade' }}"
+      data-duration="{{ settings.slide_duration_seconds or 8 }}"
+    >
+      {% if media_items %}
+        {% for item in media_items %}
+        <div
+          class="monitor-slide {% if loop.first %}active{% endif %}"
+          data-slide-duration="{{ item.duration_seconds or settings.slide_duration_seconds or 8 }}"
+        >
+          {% if item.media_type == 'video' %}
+            <video src="{{ item.url }}" {% if loop.first %}autoplay{% endif %} muted loop playsinline></video>
+          {% else %}
+            <img src="{{ item.url }}" alt="{{ item.title }}" />
+          {% endif %}
+          {% if item.title %}
+          <span class="monitor-caption">{{ item.title }}</span>
+          {% endif %}
+        </div>
+        {% endfor %}
+        {% if media_items | length > 1 %}
+        <div class="monitor-dots">
+          {% for item in media_items %}
+          <span class="monitor-dot {% if loop.first %}active{% endif %}"></span>
+          {% endfor %}
+        </div>
+        {% endif %}
+      {% else %}
+        <div class="monitor-slide active" style="flex-direction: column; padding: 2rem;">
+          <p class="monitor-placeholder-title">Videos | Images {{ 'fading' if settings.transition_effect == 'fade' else 'cascading' }}</p>
+          <p class="monitor-placeholder-sub">
+            City PESO Carmona, Cavite — Private TV Display ({{ panel_count }} Active Queue Panel{{ 's' if panel_count != 1 else '' }})
+          </p>
+        </div>
+        <div class="monitor-slide" style="flex-direction: column; padding: 2rem;">
+          <p class="monitor-placeholder-title">PESO Citizen's Charter (2026) Services</p>
+          <p class="monitor-placeholder-sub">
+            Please prepare your required documents before approaching your assigned counter.
+          </p>
+        </div>
+        <div class="monitor-dots">
+          <span class="monitor-dot active"></span>
+          <span class="monitor-dot"></span>
+        </div>
+      {% endif %}
+    </section>
+
+    <section
+      id="monitor-cards-grid"
+      class="monitor-cards-row"
+      style="grid-template-columns: repeat({{ cols }}, minmax(0, 1fr));"
+    >
+      {% for card in cards %}
+        {% set is_maroon = (loop.index0 % 2 == 0) %}
+        <div class="monitor-qcard" data-qcard-code="{{ card.code }}">
+          <div class="monitor-qcard-cap {% if is_maroon %}cap-maroon{% else %}cap-green{% endif %}"></div>
+          <div class="monitor-qcard-now {% if is_maroon %}text-maroon-tv{% else %}text-green-tv{% endif %}" data-qcard-now>
+            {% if card.current_ticket %}
+              {{ card.current_ticket.queue_number | qnum }}
+            {% else %}
+              {{ card.code }} ---
+            {% endif %}
+          </div>
+          <div class="monitor-qcard-divider"></div>
+          <div class="monitor-qcard-next" data-qcard-next>
+            Up next:
+            {% if card.up_next_ticket %}
+              {{ card.up_next_ticket.queue_number | qnum }}
+            {% else %}
+              ---
+            {% endif %}
+          </div>
+        </div>
+      {% endfor %}
+    </section>
+  </div>
+</div>
+{% endblock %}

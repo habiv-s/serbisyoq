@@ -1,0 +1,249 @@
+<!-- =========================================================================
+     MODULE E: GENERAL SETTINGS (Appearance, Preferences, Users, Security/Audit)
+     ========================================================================= -->
+<div class="form-stack">
+  <!-- 1. Appearance & System Preferences -->
+  <form method="post" action="/admin/general/preferences" class="card-cream form-stack">
+    <h2 style="margin: 0; font-size: 1.05rem; color: #761522;">🎨 Appearance &amp; System Preferences</h2>
+    <div class="grid-4">
+      <div>
+        <label class="field-label">Appearance Theme</label>
+        <select name="appearance" class="input">
+          <option value="light" {% if prefs.appearance == 'light' %}selected{% endif %}>☀ Light</option>
+          <option value="dark" {% if prefs.appearance == 'dark' %}selected{% endif %}>🌙 Dark</option>
+          <option value="system" {% if prefs.appearance == 'system' %}selected{% endif %}>🖥 System Default</option>
+        </select>
+      </div>
+      <div>
+        <label class="field-label">Time Zone</label>
+        <select name="timezone" class="input">
+          {% for tz in ['Asia/Manila', 'UTC', 'Asia/Singapore', 'Asia/Tokyo'] %}
+          <option value="{{ tz }}" {% if prefs.timezone == tz %}selected{% endif %}>{{ tz }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="field-label">Date Format</label>
+        <select name="date_format" class="input">
+          {% for df in ['YYYY-MM-DD', 'MM/DD/YYYY', 'DD/MM/YYYY'] %}
+          <option value="{{ df }}" {% if prefs.date_format == df %}selected{% endif %}>{{ df }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="field-label">Default Landing Module</label>
+        <select name="default_admin_page" class="input">
+          <option value="queue" {% if prefs.default_admin_page == 'queue' %}selected{% endif %}>Queue Management</option>
+          <option value="analytics" {% if prefs.default_admin_page == 'analytics' %}selected{% endif %}>Analytics &amp; Reports</option>
+          <option value="display" {% if prefs.default_admin_page == 'display' %}selected{% endif %}>Live Display Settings</option>
+          <option value="services" {% if prefs.default_admin_page == 'services' %}selected{% endif %}>Application Settings</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="flex-between">
+      <label style="font-size: 0.84rem; font-weight: 700;">
+        <input type="checkbox" name="sound_enabled" value="1" {% if prefs.sound_enabled %}checked{% endif %} />
+        Enable Turn Chime Audio Alerts on TV Monitor &amp; Browsers
+      </label>
+      <button type="submit" class="btn btn-maroon btn-sm">💾 Save Preferences</button>
+    </div>
+  </form>
+
+  <!-- 2. User Management (Roles, Assigned Counters, Credentials) -->
+  <div class="card form-stack">
+    <h3 style="margin: 0; font-size: 1rem; color: #761522;">👥 Staff &amp; Administrator User Management</h3>
+
+    <form method="post" action="/admin/general/users/create" class="card-muted">
+      <div class="grid-4">
+        <div>
+          <label class="field-label">Username</label>
+          <input type="text" name="username" required minlength="3" placeholder="e.g. officer.reyes" class="input" />
+        </div>
+        <div>
+          <label class="field-label">Full Name</label>
+          <input type="text" name="full_name" required placeholder="Officer Maria Reyes" class="input" />
+        </div>
+        <div>
+          <label class="field-label">Role</label>
+          <select name="role" class="input">
+            <option value="STAFF">PESO Staff</option>
+            <option value="ADMIN">Administrator</option>
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Assigned Counter</label>
+          <select name="assigned_counter_id" class="input">
+            <option value="">— Unassigned —</option>
+            {% for c in counters %}
+            <option value="{{ c.id }}">{{ c.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="flex-between" style="margin-top: 0.75rem;">
+        <input type="password" name="password" required minlength="6" placeholder="Initial password (min 6 chars)" class="input" style="max-width: 280px;" />
+        <button type="submit" class="btn btn-maroon btn-sm">+ Create User Account</button>
+      </div>
+    </form>
+
+    <div style="overflow-x: auto;">
+      <table class="ledger-table">
+        <thead>
+          <tr>
+            <th>Username</th>
+            <th>Full Name</th>
+            <th>Role</th>
+            <th>Assigned Counter</th>
+            <th>New Password</th>
+            <th>Active</th>
+            <th style="text-align: right;">Save</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in staff_accounts %}
+          <tr>
+            <td style="font-weight: 800;">
+              <form id="uform-{{ u.id }}" method="post" action="/admin/general/users/{{ u.id }}/update"></form>
+              {{ u.username }}
+            </td>
+            <td>
+              <input form="uform-{{ u.id }}" type="text" name="full_name" value="{{ u.full_name }}" required class="input" style="min-width: 155px;" />
+            </td>
+            <td>
+              <select form="uform-{{ u.id }}" name="role" class="input" style="width: 120px;">
+                <option value="STAFF" {% if u.role == 'STAFF' %}selected{% endif %}>STAFF</option>
+                <option value="ADMIN" {% if u.role == 'ADMIN' %}selected{% endif %}>ADMIN</option>
+              </select>
+            </td>
+            <td>
+              <select form="uform-{{ u.id }}" name="assigned_counter_id" class="input" style="min-width: 165px;">
+                <option value="">— None —</option>
+                {% for c in counters %}
+                <option value="{{ c.id }}" {% if u.assigned_counter_id == c.id %}selected{% endif %}>Counter {{ c.counter_number }}</option>
+                {% endfor %}
+              </select>
+            </td>
+            <td>
+              <input form="uform-{{ u.id }}" type="password" name="new_password" placeholder="Leave blank to keep" class="input" style="width: 150px;" />
+            </td>
+            <td>
+              <input form="uform-{{ u.id }}" type="checkbox" name="is_active" value="1" {% if u.is_active %}checked{% endif %} />
+            </td>
+            <td style="text-align: right;">
+              <button form="uform-{{ u.id }}" type="submit" class="btn btn-gold btn-sm">Update</button>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 3. Security: Active Sessions & Login History -->
+  <div class="grid-2">
+    <div class="card form-stack">
+      <h3 style="margin: 0; font-size: 0.96rem; color: #761522;">🛡 Active Sessions ({{ active_sessions | length }})</h3>
+      <div style="overflow-x: auto; max-height: 260px;">
+        <table class="ledger-table">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>IP &amp; Last Seen</th>
+              <th style="text-align: right;">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for s in active_sessions %}
+            <tr>
+              <td>
+                <strong>{{ s.username }}</strong> ({{ s.role }})
+                {% if s.session_token == staff.sid %}
+                <span class="status-badge status-COMPLETED">Current</span>
+                {% endif %}
+              </td>
+              <td style="font-size: 0.76rem;">
+                <div>{{ s.ip_address }}</div>
+                <div style="color: #64748b;">{{ s.last_seen_at }}</div>
+              </td>
+              <td style="text-align: right;">
+                {% if s.session_token != staff.sid %}
+                <form method="post" action="/admin/general/sessions/revoke">
+                  <input type="hidden" name="session_token" value="{{ s.session_token }}" />
+                  <button type="submit" class="btn btn-danger btn-sm">Revoke</button>
+                </form>
+                {% else %}
+                <span style="font-size: 0.72rem; color: #64748b;">Active</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card form-stack">
+      <h3 style="margin: 0; font-size: 0.96rem; color: #761522;">🔑 Recent Login History</h3>
+      <div style="overflow-x: auto; max-height: 260px;">
+        <table class="ledger-table">
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Username</th>
+              <th>IP</th>
+              <th>Result</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for lh in login_logs %}
+            <tr>
+              <td style="font-size: 0.76rem;">{{ lh.logged_at }}</td>
+              <td style="font-weight: 700;">{{ lh.username }}</td>
+              <td style="font-size: 0.76rem;">{{ lh.ip_address }}</td>
+              <td>
+                {% if lh.succeeded %}
+                  <span class="status-badge status-COMPLETED">OK</span>
+                {% else %}
+                  <span class="status-badge status-SKIPPED">FAILED</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4. Staff Activity Audit Logs (Core Business Rule #2) -->
+  <div class="card form-stack">
+    <h3 style="margin: 0; font-size: 0.98rem; color: #761522;">📜 Staff Activity Audit Logs</h3>
+    <div style="overflow-x: auto; max-height: 320px;">
+      <table class="ledger-table">
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>Staff Member</th>
+            <th>Action</th>
+            <th>Target</th>
+            <th>Details / Reason</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in audit_logs %}
+          <tr>
+            <td style="font-size: 0.78rem; white-space: nowrap;">{{ log.created_at }}</td>
+            <td style="font-weight: 700;">{{ log.staff_name }}</td>
+            <td><code>{{ log.action }}</code></td>
+            <td style="font-weight: 700;">{{ log.target }}</td>
+            <td style="font-size: 0.82rem;">{{ log.details }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" style="text-align: center; color: #64748b;">No audit actions recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>

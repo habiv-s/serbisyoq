@@ -447,9 +447,19 @@ export default function AdminDashboard() {
                           <td className="px-5 py-4 text-base font-medium text-[#5E161E]">
                             <div>{t.applicant_name}</div>
                             {t.email && <div className="text-xs text-[#8B6F4E]">{t.email}</div>}
+                            {(t.barangay || t.city) && (
+                              <div className="text-xs text-[#8B6F4E]">
+                                {[t.barangay, t.city].filter(Boolean).join(', ')}
+                              </div>
+                            )}
                           </td>
                           <td className="px-5 py-4 text-sm font-medium text-[#5E161E]">
-                            {t.category_name}
+                            <div>{t.category_name}</div>
+                            {t.purpose_notes && (
+                              <div className="mt-0.5 text-xs italic text-[#8B6F4E]">
+                                Others: {t.purpose_notes}
+                              </div>
+                            )}
                           </td>
                           <td className="px-5 py-4 text-base font-medium text-[#5E161E]">
                             {formatRowTime(t.called_at || t.created_at)}
