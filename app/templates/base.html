@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{% block title %}SerbisyoQ — City PESO Carmona{% endblock %}</title>
-    <link rel="stylesheet" href="/static/css/app.css" />
+    <link rel="stylesheet" href="/static/css/app.css?v={{ static_ver('css/app.css') }}" />
   </head>
   <body
     data-ws-rooms="{% block ws_rooms %}{% endblock %}"
@@ -31,6 +31,6 @@
     </header>
     {% block content %}{% endblock %}
     {% endblock %}
-    <script src="/static/js/live.js"></script>
+    <script src="/static/js/live.js?v={{ static_ver('js/live.js') }}"></script>
   </body>
 </html>

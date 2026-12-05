@@ -149,7 +149,7 @@
         {% set width_pct = ((row.total / metrics.max_category_total) * 100) | round(1) %}
         <div>
           <div class="flex-between" style="font-size: 0.76rem; font-weight: 700;">
-            <span>[{{ row.category_code }}] {{ row.category_name[:38] }}</span>
+            <span>{{ row.category_name[:42] }}</span>
             <span>{{ row.total }}</span>
           </div>
           <div class="bar-track">
@@ -208,10 +208,10 @@
         <input type="hidden" name="start_date" value="{{ start_date }}" />
         <input type="hidden" name="end_date" value="{{ end_date }}" />
         <input type="text" name="rec_q" value="{{ rec_q }}" placeholder="Search ticket, name, brgy..." class="input" style="width: 195px;" />
-        <select name="rec_category" class="input" style="width: 110px;">
-          <option value="ALL">All Cats</option>
+        <select name="rec_category" class="input" style="width: 185px;">
+          <option value="ALL">All Services</option>
           {% for cat in all_categories %}
-          <option value="{{ cat.code }}" {% if rec_category == cat.code %}selected{% endif %}>{{ cat.code }}</option>
+          <option value="{{ cat.code }}" {% if rec_category == cat.code %}selected{% endif %}>{{ cat.name }}</option>
           {% endfor %}
         </select>
         <select name="rec_status" class="input" style="width: 135px;">
@@ -249,7 +249,7 @@
               <div style="font-weight: 700;">{{ r.applicant_name }}</div>
               <div style="font-size: 0.74rem; color: #64748b;">{{ r.barangay }} {{ r.city }}</div>
             </td>
-            <td style="font-size: 0.82rem;">[{{ r.category_code }}] {{ r.category_name }}</td>
+            <td style="font-size: 0.82rem;">{{ r.category_name }}</td>
             <td><span class="status-badge status-{{ r.status }}">{{ r.status }}</span></td>
             <td style="font-size: 0.82rem;">
               {% if r.processing_seconds is not none %}{{ (r.processing_seconds / 60) | round(1) }} min{% else %}—{% endif %}

@@ -99,6 +99,22 @@ def revoke_session(session_token: str) -> None:
         )
 
 
+def revoke_all_user_sessions(staff_id: int) -> None:
+    with get_conn() as conn:
+        conn.execute(
+            "UPDATE staff_sessions SET is_revoked = 1 WHERE staff_id = ?", (staff_id,)
+        )
+
+
+def count_active_sessions_for_user(staff_id: int) -> int:
+    with get_conn() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS cnt FROM staff_sessions WHERE staff_id = ? AND is_revoked = 0",
+            (staff_id,),
+        ).fetchone()
+    return int(row["cnt"]) if row else 0
+
+
 def list_active_sessions() -> list[dict]:
     with get_conn() as conn:
         rows = conn.execute(

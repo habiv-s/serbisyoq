@@ -1,10 +1,17 @@
 """
-SerbisyoQ Admin Dashboard (/admin) — Central Control Panel for PESO Operations:
-  1. Queue Management      (?tab=queue)
-  2. Analytics & Reports   (?tab=analytics)
-  3. Live Display Settings (?tab=display)
-  4. Application Settings  (?tab=services)
-  5. General Settings      (?tab=general)
+SerbisyoQ Supervisor & Counter Staff Control Panel (/admin):
+  Supervisor Role (1 account, separate from counters):
+    - Supervisor Dashboard (?tab=supervisor): Counter Monitoring & Staff Account Management (max 4)
+    - Service Assignment   (?tab=assignments): Multi-service counter mapping & service transfer
+    - Queue Management     (?tab=queue): Full office queue oversight
+    - Analytics & Reports  (?tab=analytics): KPIs, DOLE CSV/XLSX/PDF exports, annual archiving
+    - Live Display         (?tab=display): Draft/Preview/Publish TV announcements & media
+    - Service Categories   (?tab=services): Citizen's Charter service catalog
+    - General & Audit      (?tab=general): Appearance, security sessions & system audit logs
+
+  Counter Staff Role (max 4 accounts, 1-to-1 counter correspondence):
+    - Counter Staff Dashboard (?tab=queue): Assigned counter queue, Call Next, Serve, Recall,
+      Skip, Complete, Void, and read-only view of assigned service categories.
 """
 
 from __future__ import annotations
@@ -15,25 +22,28 @@ import sqlite3
 import time
 from datetime import date
 from pathlib import Path
+from typing import Any
 from urllib.parse import urlencode
 
 from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
 from app.auth import (
     SESSION_COOKIE,
     SESSION_MAX_AGE,
     authenticate_staff,
+    count_active_sessions_for_user,
     create_staff_session,
     get_current_staff,
     is_admin,
     list_active_sessions,
     list_login_history,
     record_login_attempt,
+    revoke_all_user_sessions,
     revoke_session,
 )
 from app.config import settings
-from app.db import get_conn, get_db, hash_password, rows_to_dicts
+from app.db import get_conn, get_db, hash_password, rows_to_dicts, transaction
 from app.services.analytics import (
     clean_tickets_df,
     compute_operational_metrics,
@@ -45,7 +55,6 @@ from app.services.analytics import (
 from app.services.audit import (
     archive_year,
     get_system_preferences,
-    is_year_archived,
     list_archived_years,
     list_audit_logs,
     log_staff_action,
@@ -54,13 +63,20 @@ from app.services.audit import (
 from app.services.notifications import notification_service
 from app.services.pdf_export import generate_dole_pdf_bytes
 from app.services.queue_engine import queue_engine
-from app.services.realtime import notify_monitor_reload, notify_queue_changed, notify_ticket_called
+from app.services.realtime import (
+    notify_counters_changed,
+    notify_monitor_reload,
+    notify_queue_changed,
+    notify_ticket_called,
+)
 from app.templating import templates
 from app.utils import display_queue_number, now_str
 
 router = APIRouter(prefix="/admin")
 
-VALID_TABS = {"queue", "analytics", "display", "services", "general"}
+MAX_STAFF_ACCOUNTS = 4
+VALID_TABS = {"supervisor", "assignments", "queue", "analytics", "display", "services", "general"}
+SUPERVISOR_ONLY_TABS = {"supervisor", "assignments", "display", "services", "general"}
 ALLOWED_IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".gif"}
 ALLOWED_VIDEO_EXTS = {".mp4", ".webm", ".ogg"}
 
@@ -97,8 +113,61 @@ def _format_duration_label(minutes: int) -> str:
     return f"{mins} minutes"
 
 
+def _load_accounts_context() -> dict[str, Any]:
+    with get_conn() as conn:
+        urows = conn.execute(
+            """SELECT su.id, su.username, su.full_name, su.role, su.assigned_counter_id,
+                      su.is_active, su.created_at,
+                      c.counter_number, c.label AS counter_label
+               FROM staff_users su
+               LEFT JOIN counters c ON c.id = su.assigned_counter_id
+               ORDER BY CASE WHEN su.role = 'ADMIN' THEN 0 ELSE 1 END ASC,
+                        COALESCE(c.counter_number, 99) ASC,
+                        su.id ASC"""
+        ).fetchall()
+    all_users = rows_to_dicts(urows)
+    supervisor = next((u for u in all_users if u["role"] == "ADMIN"), None)
+    staff_list = [u for u in all_users if u["role"] == "STAFF"]
+    occupied_counter_ids = {u["assigned_counter_id"] for u in staff_list if u.get("assigned_counter_id")}
+    return {
+        "all_users": all_users,
+        "supervisor_account": supervisor,
+        "staff_counter_accounts": staff_list,
+        "occupied_counter_ids": occupied_counter_ids,
+        "staff_slots_remaining": max(0, MAX_STAFF_ACCOUNTS - len(staff_list)),
+    }
+
+
+def _assert_staff_owns_ticket_or_supervisor(staff: dict[str, Any], queue_number: str) -> int:
+    """
+    For Counter Staff (role='STAFF'), verify they have an assigned counter and
+    the target ticket belongs to their counter (or unassigned overflow in their categories).
+    Returns the effective counter_id to record on the action.
+    """
+    if is_admin(staff):
+        details = queue_engine.get_ticket_details(queue_number)
+        if details and details["ticket"].get("counter_id"):
+            return int(details["ticket"]["counter_id"])
+        return 1
+
+    staff_cid = staff.get("assigned_counter_id")
+    if not staff_cid:
+        raise PermissionError("Your staff account does not have an assigned counter.")
+
+    details = queue_engine.get_ticket_details(queue_number)
+    if details is None:
+        raise LookupError(f"Ticket {queue_number} not found for today.")
+
+    t = details["ticket"]
+    if t.get("counter_id") and int(t["counter_id"]) != int(staff_cid):
+        raise PermissionError(
+            f"Ticket {display_queue_number(t['queue_number'])} is assigned to Counter {t.get('counter_number')}. You can only manage Counter {staff.get('counter_number')}."
+        )
+    return int(staff_cid)
+
+
 # ---------------------------------------------------------------------------
-# Login / Logout
+# Login / Logout (Synchronizes Staff Counter Availability in Real Time)
 # ---------------------------------------------------------------------------
 
 @router.get("/login", response_class=HTMLResponse)
@@ -134,7 +203,7 @@ def admin_login_submit(
             name="admin/login.html",
             status_code=401,
             context={
-                "error": "Invalid username or password.",
+                "error": "Invalid username, password, or deactivated account.",
                 "next_url": safe_next,
                 "default_username": username,
             },
@@ -142,11 +211,29 @@ def admin_login_submit(
 
     record_login_attempt(user["username"], user["id"], True, request)
     cookie_val = create_staff_session(user, request)
-    log_staff_action(user, "LOGIN", f"user:{user['username']}", f"Role={user['role']}")
+
+    # When a Staff Counter user logs in, mark their configured counter ONLINE (Available)
+    if user["role"] == "STAFF" and user.get("assigned_counter_id"):
+        try:
+            queue_engine.set_counter_status(int(user["assigned_counter_id"]), "ONLINE")
+        except ValueError:
+            pass
+
+    log_staff_action(
+        user,
+        "LOGIN",
+        f"user:{user['username']}",
+        f"Role={'SUPERVISOR' if user['role'] == 'ADMIN' else 'COUNTER_STAFF'}",
+    )
+    notify_counters_changed()
+    notify_queue_changed()
 
     prefs = get_system_preferences()
-    default_tab = prefs.get("default_admin_page", "queue")
-    if user["role"] != "ADMIN" and default_tab not in {"queue", "analytics"}:
+    if user["role"] == "ADMIN":
+        default_tab = prefs.get("default_admin_page", "supervisor")
+        if default_tab not in VALID_TABS:
+            default_tab = "supervisor"
+    else:
         default_tab = "queue"
 
     target = safe_next or f"/admin?tab={default_tab}"
@@ -167,14 +254,24 @@ def admin_logout(request: Request) -> RedirectResponse:
     if staff:
         if staff.get("sid"):
             revoke_session(staff["sid"])
+        # When a Staff Counter officer logs out of all sessions, mark their counter OFFLINE (Unavailable)
+        if staff.get("role") == "STAFF" and staff.get("assigned_counter_id"):
+            if count_active_sessions_for_user(int(staff["id"])) == 0:
+                try:
+                    queue_engine.set_counter_status(int(staff["assigned_counter_id"]), "OFFLINE")
+                except ValueError:
+                    pass
         log_staff_action(staff, "LOGOUT", f"user:{staff['username']}", "Signed out")
+        notify_counters_changed()
+        notify_queue_changed()
+
     response = RedirectResponse(url="/admin/login", status_code=303)
     response.delete_cookie(SESSION_COOKIE)
     return response
 
 
 # ---------------------------------------------------------------------------
-# Main Dashboard Dispatcher (5 Modules)
+# Main Dashboard Dispatcher (Supervisor Dashboard vs. Counter Staff Dashboard)
 # ---------------------------------------------------------------------------
 
 @router.get("", response_class=HTMLResponse)
@@ -202,31 +299,51 @@ def admin_dashboard(
         return RedirectResponse(url="/admin/login", status_code=302)
 
     prefs = get_system_preferences()
-    active_tab = tab if tab in VALID_TABS else prefs.get("default_admin_page", "queue")
+    admin_flag = is_admin(staff)
 
-    # Role guard: PESO Staff focuses on Queue Management & Analytics viewing
-    if not is_admin(staff) and active_tab in {"display", "services", "general"}:
+    if tab in VALID_TABS:
+        active_tab = tab
+    else:
+        active_tab = prefs.get("default_admin_page", "supervisor") if admin_flag else "queue"
+
+    # Strict Role Guard: Counter Staff cannot access Supervisor modules
+    if not admin_flag and active_tab in SUPERVISOR_ONLY_TABS:
         active_tab = "queue"
-        err = err or "Administrator role is required to access settings modules."
+        err = err or "Administrator role is required to access Supervisor settings modules."
+
+    # Supervisor Dashboard and Service Assignment live together in one unified tab
+    if active_tab == "assignments":
+        active_tab = "supervisor"
 
     snapshot = queue_engine.get_monitor_snapshot(preview_draft=True)
     counters = snapshot["counters"]
-    default_cid = staff.get("assigned_counter_id") or (counters[0]["id"] if counters else 1)
-    selected_counter_id = counter_id or default_cid
+    configured_counters = snapshot["configured_counters"]
 
+    if admin_flag:
+        default_cid = configured_counters[0]["id"] if configured_counters else (counters[0]["id"] if counters else 1)
+        selected_counter_id = counter_id or default_cid
+    else:
+        selected_counter_id = int(staff.get("assigned_counter_id") or 0)
+
+    my_counter = next((c for c in counters if c["id"] == selected_counter_id), None)
     all_categories = queue_engine.list_all_categories()
 
-    # Module A context
+    # Queue context (Full queue for Supervisor; strictly own-counter queue for Counter Staff)
     tickets: list[dict] = []
     filler_rows = 0
     inspected_ticket = None
     if active_tab == "queue":
-        tickets = queue_engine.search_tickets(q, category, status)
+        cid_filter = None if admin_flag else selected_counter_id
+        tickets = queue_engine.search_tickets(
+            q, category, status, counter_id_filter=cid_filter
+        )
         filler_rows = max(0, 4 - len(tickets))
         if detail_ticket.strip():
-            inspected_ticket = queue_engine.get_ticket_details(detail_ticket.strip())
+            cand = queue_engine.get_ticket_details(detail_ticket.strip())
+            if cand and (admin_flag or cand["ticket"].get("counter_id") == selected_counter_id):
+                inspected_ticket = cand
 
-    # Module B context (Analytics & Reports)
+    # Analytics & Reports context
     metrics = None
     db_records: list[dict] = []
     period_label = ""
@@ -250,7 +367,7 @@ def admin_dashboard(
         db_records = cleaned_df.head(100).to_dicts()
         archived_years = list_archived_years()
 
-    # Module C context (Live Display Draft Playlist)
+    # Live Display Draft Playlist context
     draft_media: list[dict] = []
     if active_tab == "display":
         with get_conn() as conn:
@@ -259,40 +376,50 @@ def admin_dashboard(
             ).fetchall()
             draft_media = rows_to_dicts(mrows)
 
-    # Module D context (Application Settings)
     suggested_prefix = queue_engine.suggest_next_prefix() if active_tab == "services" else "A"
 
-    # Module E context (General Settings, Users, Sessions, Audit Logs)
-    staff_accounts: list[dict] = []
+    # Accounts, Sessions & Audit context (for both Supervisor Overview & General Settings)
+    accounts_ctx = _load_accounts_context() if admin_flag else {
+        "all_users": [],
+        "supervisor_account": None,
+        "staff_counter_accounts": [],
+        "occupied_counter_ids": set(),
+        "staff_slots_remaining": 0,
+    }
+    unassigned_counters = [
+        c for c in configured_counters if c["id"] not in accounts_ctx["occupied_counter_ids"]
+    ]
+
     active_sessions: list[dict] = []
     login_logs: list[dict] = []
     audit_logs: list[dict] = []
-    if active_tab == "general":
-        with get_conn() as conn:
-            urows = conn.execute(
-                """SELECT su.id, su.username, su.full_name, su.role, su.assigned_counter_id,
-                          su.is_active, su.created_at, c.label AS counter_label
-                   FROM staff_users su
-                   LEFT JOIN counters c ON c.id = su.assigned_counter_id
-                   ORDER BY su.id ASC"""
-            ).fetchall()
-            staff_accounts = rows_to_dicts(urows)
+    if admin_flag and active_tab in {"supervisor", "general", "assignments"}:
+        audit_logs = list_audit_logs(50)
+    if admin_flag and active_tab == "general":
         active_sessions = list_active_sessions()
         login_logs = list_login_history(30)
-        audit_logs = list_audit_logs(50)
 
     return templates.TemplateResponse(
         request=request,
         name="admin/dashboard.html",
         context={
             "staff": staff,
-            "is_admin_user": is_admin(staff),
+            "is_admin_user": admin_flag,
             "prefs": prefs,
             "active_tab": active_tab,
             "snapshot": snapshot,
             "counters": counters,
+            "configured_counters": configured_counters,
+            "my_counter": my_counter,
             "selected_counter_id": selected_counter_id,
             "all_categories": all_categories,
+            # Supervisor Staff Account context
+            "supervisor_account": accounts_ctx["supervisor_account"],
+            "staff_counter_accounts": accounts_ctx["staff_counter_accounts"],
+            "staff_accounts": accounts_ctx["all_users"],
+            "unassigned_counters": unassigned_counters,
+            "staff_slots_remaining": accounts_ctx["staff_slots_remaining"],
+            "max_staff_accounts": MAX_STAFF_ACCOUNTS,
             # Queue
             "category_filter": category.upper(),
             "status_filter": status.upper(),
@@ -318,8 +445,7 @@ def admin_dashboard(
             "draft_media": draft_media,
             # Services
             "suggested_prefix": suggested_prefix,
-            # General
-            "staff_accounts": staff_accounts,
+            # General / Audit
             "active_sessions": active_sessions,
             "login_logs": login_logs,
             "audit_logs": audit_logs,
@@ -330,9 +456,160 @@ def admin_dashboard(
     )
 
 
+@router.get("/supervisor/state")
+def supervisor_live_state(request: Request) -> Response:
+    """Real-time JSON endpoint for Supervisor Counter Monitoring without page reloads."""
+    staff = get_current_staff(request)
+    if not is_admin(staff):
+        return JSONResponse({"error": "Supervisor authorization required"}, status_code=403)
+
+    counters = queue_engine.list_counters_detailed()
+    serialized = []
+    for c in counters:
+        cur = c.get("current_ticket")
+        nxt = c.get("up_next_ticket")
+        serialized.append(
+            {
+                "id": c["id"],
+                "counter_number": c["counter_number"],
+                "label": c["label"],
+                "is_configured": c["is_configured"],
+                "raw_status": c["status"],
+                "display_status": c["display_status"],
+                "status_key": c["status_key"],
+                "staff_name": c.get("staff_full_name") or "Unassigned",
+                "staff_username": c.get("staff_username") or "",
+                "staff_is_active": c.get("staff_is_active", False),
+                "staff_logged_in": c.get("staff_logged_in", False),
+                "current_ticket": display_queue_number(cur["queue_number"]) if cur else "None",
+                "current_applicant": cur.get("applicant_name", "") if cur else "",
+                "current_service": cur.get("category_name", "") if cur else "",
+                "up_next_ticket": display_queue_number(nxt["queue_number"]) if nxt else "---",
+                "waiting_count": c["waiting_count"],
+                "completed_today_count": c["completed_today_count"],
+                "assigned_services": c["assigned_services"],
+            }
+        )
+    return JSONResponse({"counters": serialized, "audit_logs": list_audit_logs(10)})
+
+
 # ===========================================================================
-# MODULE A: COUNTER & QUEUE MANAGEMENT
+# SUPERVISOR: COUNTER ACTIVATION, CONFIGURATION & SERVICE ASSIGNMENTS
 # ===========================================================================
+
+@router.post("/counters/{counter_id}/toggle-status")
+def supervisor_or_staff_toggle_counter(
+    request: Request,
+    counter_id: int,
+    target_status: str = Form(""),
+    return_tab: str = Form("supervisor"),
+) -> RedirectResponse:
+    staff = get_current_staff(request)
+    if staff is None:
+        return RedirectResponse(url="/admin/login", status_code=302)
+
+    admin_flag = is_admin(staff)
+    safe_tab = return_tab if (admin_flag and return_tab in VALID_TABS) else "queue"
+
+    if not admin_flag and int(staff.get("assigned_counter_id") or 0) != counter_id:
+        return _redirect_admin(tab="queue", err="Administrator role is required to manage other counters.")
+
+    current_list = queue_engine.list_counters_detailed()
+    cur = next((c for c in current_list if c["id"] == counter_id), None)
+    if cur is None:
+        return _redirect_admin(tab=safe_tab, err="Counter not found.")
+
+    desired = target_status.strip().upper()
+    if desired not in {"ONLINE", "OFFLINE", "PAUSED"}:
+        desired = "OFFLINE" if cur["status"] == "ONLINE" else "ONLINE"
+
+    try:
+        updated = queue_engine.set_counter_status(counter_id, desired)
+    except ValueError as exc:
+        return _redirect_admin(tab=safe_tab, err=str(exc))
+
+    action_code = "ACTIVATE_COUNTER" if updated["status"] == "ONLINE" else "DEACTIVATE_COUNTER"
+    log_staff_action(
+        staff,
+        action_code,
+        f"Counter {updated['counter_number']}",
+        f"Status={updated['display_status']} ({updated['status']})",
+    )
+    notify_counters_changed()
+    notify_queue_changed()
+    return _redirect_admin(
+        tab=safe_tab,
+        msg=f"Counter {updated['counter_number']} is now {updated['display_status']}.",
+    )
+
+
+@router.post("/counters/add")
+async def supervisor_add_counter(request: Request) -> RedirectResponse:
+    staff = get_current_staff(request)
+    if staff is None:
+        return RedirectResponse(url="/admin/login", status_code=302)
+    if not is_admin(staff):
+        return _redirect_admin(tab="queue", err="Administrator role is required to add counters.")
+
+    form = await request.form()
+    assigned_codes = [str(v).upper() for v in form.getlist("assigned_codes")]
+
+    try:
+        added = queue_engine.add_next_counter(assigned_codes=assigned_codes)
+    except ValueError as exc:
+        return _redirect_admin(tab="supervisor", err=str(exc))
+
+    log_staff_action(
+        staff,
+        "ADD_COUNTER",
+        f"Counter {added['counter_number']}",
+        f"Status={added['display_status']}, Services={len(added['assigned_categories'])}",
+    )
+    notify_counters_changed()
+    notify_queue_changed()
+    return _redirect_admin(
+        tab="supervisor",
+        msg=f"Added Counter {added['counter_number']} ({added['display_status']}).",
+    )
+
+
+@router.post("/counters/{counter_id}/configure")
+def supervisor_configure_counter(
+    request: Request,
+    counter_id: int,
+    is_configured: str = Form(""),
+    label: str = Form(""),
+    return_tab: str = Form("supervisor"),
+) -> RedirectResponse:
+    staff = get_current_staff(request)
+    if staff is None:
+        return RedirectResponse(url="/admin/login", status_code=302)
+    if not is_admin(staff):
+        return _redirect_admin(tab="queue", err="Administrator role is required to configure counters.")
+
+    cfg_bool = is_configured == "1"
+    safe_tab = return_tab if return_tab in VALID_TABS else "supervisor"
+    try:
+        updated = queue_engine.update_counter(
+            counter_id,
+            is_configured=cfg_bool,
+            status="ONLINE" if cfg_bool else "OFFLINE",
+            label=label or None,
+        )
+    except ValueError as exc:
+        return _redirect_admin(tab=safe_tab, err=str(exc))
+
+    log_staff_action(
+        staff,
+        "CONFIGURE_COUNTER",
+        f"Counter {updated['counter_number']}",
+        f"Configured={updated['is_configured']}, Status={updated['display_status']}",
+    )
+    notify_counters_changed()
+    notify_queue_changed()
+    state_word = "enabled on TV Monitor" if updated["is_configured"] else "removed from active TV layout"
+    return _redirect_admin(tab=safe_tab, msg=f"Counter {updated['counter_number']} {state_word}.")
+
 
 @router.post("/counters/{counter_id}/update")
 async def admin_update_counter(request: Request, counter_id: int) -> RedirectResponse:
@@ -340,36 +617,413 @@ async def admin_update_counter(request: Request, counter_id: int) -> RedirectRes
     if staff is None:
         return RedirectResponse(url="/admin/login", status_code=302)
     if not is_admin(staff):
-        return _redirect_admin(tab="queue", err="Only Administrators can reconfigure counters.")
+        return _redirect_admin(tab="queue", err="Administrator role is required to reconfigure counters.")
 
     form = await request.form()
-    status = str(form.get("status") or "ONLINE").upper()
+    return_tab = str(form.get("return_tab") or "supervisor")
+    if return_tab not in VALID_TABS or return_tab == "assignments":
+        return_tab = "supervisor"
+
+    raw_status = str(form.get("status") or "").strip().upper()
+    status_arg = raw_status if raw_status in {"ONLINE", "PAUSED", "OFFLINE"} else None
     label = str(form.get("label") or "").strip()
     assigned_codes = [str(v).upper() for v in form.getlist("assigned_codes")]
 
-    updated = queue_engine.update_counter(
-        counter_id, status=status, assigned_codes=assigned_codes, label=label
-    )
+    try:
+        updated = queue_engine.update_counter(
+            counter_id,
+            is_configured=True,
+            status=status_arg,
+            assigned_codes=assigned_codes,
+            label=label or None,
+        )
+    except ValueError as exc:
+        return _redirect_admin(tab=return_tab, err=str(exc))
+
     log_staff_action(
         staff,
-        "COUNTER_UPDATE",
+        "ASSIGN_SERVICES",
         f"Counter {updated['counter_number']}",
-        f"Status={updated['status']}, Services={','.join(updated['assigned_categories']) or 'None'}",
+        f"Status={updated['display_status']}, Services={','.join(updated['assigned_categories']) or 'None'}",
     )
+    notify_counters_changed()
     notify_queue_changed()
-    notify_monitor_reload()
     return _redirect_admin(
-        tab="queue",
-        counter_id=counter_id,
-        msg=f"Updated {updated['label']} ({updated['status']}).",
+        tab=return_tab,
+        counter_id=counter_id if return_tab == "queue" else "",
+        msg=f"Saved Counter {updated['counter_number']} service assignments ({len(updated['assigned_categories'])} service(s)).",
     )
 
+
+@router.post("/assignments/transfer")
+def supervisor_transfer_service(
+    request: Request,
+    service_code: str = Form(...),
+    from_counter_id: int = Form(...),
+    to_counter_id: int = Form(...),
+    mode: str = Form("move"),
+) -> RedirectResponse:
+    staff = get_current_staff(request)
+    if staff is None:
+        return RedirectResponse(url="/admin/login", status_code=302)
+    if not is_admin(staff):
+        return _redirect_admin(tab="queue", err="Administrator role is required to reassign services.")
+
+    keep_on_source = mode.strip().lower() == "share"
+    try:
+        src, dst = queue_engine.transfer_service_category(
+            service_code,
+            from_counter_id=from_counter_id,
+            to_counter_id=to_counter_id,
+            keep_on_source=keep_on_source,
+        )
+    except ValueError as exc:
+        return _redirect_admin(tab="supervisor", err=str(exc))
+
+    verb = "Shared" if keep_on_source else "Transferred"
+    log_staff_action(
+        staff,
+        "TRANSFER_SERVICE",
+        service_code.strip().upper(),
+        f"{verb} from Counter {src['counter_number']} to Counter {dst['counter_number']}",
+    )
+    notify_counters_changed()
+    notify_queue_changed()
+    return _redirect_admin(
+        tab="supervisor",
+        msg=f"{verb} service from Counter {src['counter_number']} to Counter {dst['counter_number']}.",
+    )
+
+
+# ===========================================================================
+# SUPERVISOR: STAFF ACCOUNT MANAGEMENT (1 Supervisor + Max 4 Staff Counters)
+# ===========================================================================
+
+def _create_staff_counter_account_impl(
+    supervisor: dict[str, Any],
+    *,
+    username: str,
+    full_name: str,
+    role: str,
+    assigned_counter_id: str,
+    password: str,
+) -> tuple[bool, str]:
+    clean_user = username.strip()
+    clean_name = full_name.strip()
+    if len(clean_user) < 3 or len(password) < 6:
+        return False, "Username must be at least 3 characters and password at least 6 characters."
+    if len(clean_name) < 2:
+        return False, "Please provide the staff member's full name."
+
+    if role.strip().upper() == "ADMIN":
+        return False, "Only 1 Supervisor account is allowed in the system. Staff accounts must use the Counter Staff role."
+
+    if not assigned_counter_id.strip().isdigit():
+        return False, "Each Staff Counter account must be assigned to a specific counter (Counter 1–4)."
+    cid = int(assigned_counter_id.strip())
+
+    with get_conn() as conn:
+        with transaction(conn):
+            staff_cnt = conn.execute(
+                "SELECT COUNT(*) AS cnt FROM staff_users WHERE role = 'STAFF'"
+            ).fetchone()["cnt"]
+            if int(staff_cnt) >= MAX_STAFF_ACCOUNTS:
+                return False, f"Maximum of {MAX_STAFF_ACCOUNTS} Staff Counter accounts reached."
+
+            crow = conn.execute("SELECT id, counter_number FROM counters WHERE id = ?", (cid,)).fetchone()
+            if crow is None:
+                return False, "Selected counter does not exist."
+
+            clash = conn.execute(
+                "SELECT username FROM staff_users WHERE role = 'STAFF' AND assigned_counter_id = ?",
+                (cid,),
+            ).fetchone()
+            if clash is not None:
+                return (
+                    False,
+                    f"Counter {crow['counter_number']} is already assigned to '{clash['username']}'. Each staff account must correspond to one counter.",
+                )
+
+            dup_user = conn.execute(
+                "SELECT id FROM staff_users WHERE LOWER(username) = LOWER(?)", (clean_user,)
+            ).fetchone()
+            if dup_user is not None:
+                return False, f"Username '{clean_user}' already exists."
+
+            conn.execute(
+                """INSERT INTO staff_users
+                       (username, full_name, role, assigned_counter_id, password_hash, is_active, created_at)
+                   VALUES (?, ?, 'STAFF', ?, ?, 1, ?)""",
+                (clean_user, clean_name, cid, hash_password(password), now_str()),
+            )
+
+    log_staff_action(
+        supervisor,
+        "CREATE_STAFF_ACCOUNT",
+        clean_user,
+        f"Assigned to Counter {crow['counter_number']} ({clean_name})",
+    )
+    notify_counters_changed()
+    return True, f"Created Staff Counter account '{clean_user}' for Counter {crow['counter_number']}."
+
+
+def _update_account_impl(
+    supervisor: dict[str, Any],
+    *,
+    user_id: int,
+    username: str | None,
+    full_name: str,
+    role: str,
+    assigned_counter_id: str,
+    new_password: str,
+    is_active: bool,
+) -> tuple[bool, str]:
+    clean_name = full_name.strip()
+    if len(clean_name) < 2:
+        return False, "Full name is required."
+    if new_password.strip() and len(new_password.strip()) < 6:
+        return False, "New password must be at least 6 characters."
+
+    with get_conn() as conn:
+        with transaction(conn):
+            target = conn.execute("SELECT * FROM staff_users WHERE id = ?", (user_id,)).fetchone()
+            if target is None:
+                return False, "Account not found."
+
+            next_username = (username or "").strip() or target["username"]
+            if len(next_username) < 3:
+                return False, "Username must be at least 3 characters."
+
+            dup = conn.execute(
+                "SELECT id FROM staff_users WHERE LOWER(username) = LOWER(?) AND id != ?",
+                (next_username, user_id),
+            ).fetchone()
+            if dup is not None:
+                return False, f"Username '{next_username}' is already taken."
+
+            if target["role"] == "ADMIN":
+                # Supervisor account stays separate from counters and cannot be deactivated or demoted
+                if not is_active:
+                    return False, "The Supervisor account cannot be deactivated."
+                if role.strip().upper() != "ADMIN":
+                    return False, "The sole Supervisor account cannot be changed to a Staff role."
+                pw_hash = (
+                    hash_password(new_password.strip())
+                    if new_password.strip()
+                    else target["password_hash"]
+                )
+                conn.execute(
+                    """UPDATE staff_users
+                       SET username = ?, full_name = ?, assigned_counter_id = NULL, is_active = 1, password_hash = ?
+                       WHERE id = ?""",
+                    (next_username, clean_name, pw_hash, user_id),
+                )
+                log_staff_action(supervisor, "UPDATE_SUPERVISOR_PROFILE", next_username, f"Name={clean_name}")
+                return True, "Supervisor profile updated."
+
+            # Staff Counter account validation
+            if role.strip().upper() == "ADMIN":
+                return False, "Only 1 Supervisor account is allowed. Cannot promote Staff account to Supervisor."
+
+            if not assigned_counter_id.strip().isdigit():
+                return False, "Each Staff Counter account must remain assigned to one counter (Counter 1–4)."
+            cid = int(assigned_counter_id.strip())
+            crow = conn.execute("SELECT id, counter_number FROM counters WHERE id = ?", (cid,)).fetchone()
+            if crow is None:
+                return False, "Selected counter does not exist."
+
+            clash = conn.execute(
+                "SELECT username FROM staff_users WHERE role = 'STAFF' AND assigned_counter_id = ? AND id != ?",
+                (cid, user_id),
+            ).fetchone()
+            if clash is not None:
+                return (
+                    False,
+                    f"Counter {crow['counter_number']} is already assigned to '{clash['username']}'.",
+                )
+
+            pw_hash = (
+                hash_password(new_password.strip())
+                if new_password.strip()
+                else target["password_hash"]
+            )
+            prev_cid = target["assigned_counter_id"]
+            conn.execute(
+                """UPDATE staff_users
+                   SET username = ?, full_name = ?, role = 'STAFF', assigned_counter_id = ?,
+                       is_active = ?, password_hash = ?
+                   WHERE id = ?""",
+                (next_username, clean_name, cid, 1 if is_active else 0, pw_hash, user_id),
+            )
+
+    if not is_active:
+        revoke_all_user_sessions(user_id)
+        try:
+            queue_engine.set_counter_status(cid, "OFFLINE")
+        except ValueError:
+            pass
+        action_name = "DEACTIVATE_STAFF_ACCOUNT"
+    elif not target["is_active"] and is_active:
+        action_name = "ACTIVATE_STAFF_ACCOUNT"
+    else:
+        action_name = "EDIT_STAFF_ACCOUNT"
+
+    if prev_cid and prev_cid != cid and not is_active:
+        try:
+            queue_engine.set_counter_status(int(prev_cid), "OFFLINE")
+        except ValueError:
+            pass
+
+    queue_engine.rebalance_waiting_tickets()
+    queue_engine.hydrate()
+    log_staff_action(
+        supervisor,
+        action_name,
+        next_username,
+        f"Counter {crow['counter_number']}, Active={is_active}",
+    )
+    notify_counters_changed()
+    notify_queue_changed()
+    return True, f"Updated Staff Counter account '{next_username}' (Counter {crow['counter_number']})."
+
+
+@router.post("/supervisor/staff/create")
+def supervisor_create_staff(
+    request: Request,
+    username: str = Form(...),
+    full_name: str = Form(...),
+    assigned_counter_id: str = Form(""),
+    password: str = Form(...),
+    return_tab: str = Form("supervisor"),
+) -> RedirectResponse:
+    staff = get_current_staff(request)
+    if staff is None:
+        return RedirectResponse(url="/admin/login", status_code=302)
+    if not is_admin(staff):
+        return _redirect_admin(tab="queue", err="Administrator role is required to manage staff accounts.")
+
+    safe_tab = return_tab if return_tab in {"supervisor", "general"} else "supervisor"
+    ok, message = _create_staff_counter_account_impl(
+        staff,
+        username=username,
+        full_name=full_name,
+        role="STAFF",
+        assigned_counter_id=assigned_counter_id,
+        password=password,
+    )
+    return _redirect_admin(tab=safe_tab, msg=message if ok else "", err="" if ok else message)
+
+
+@router.post("/supervisor/staff/{user_id}/update")
+def supervisor_update_staff(
+    request: Request,
+    user_id: int,
+    username: str = Form(""),
+    full_name: str = Form(...),
+    role: str = Form("STAFF"),
+    assigned_counter_id: str = Form(""),
+    new_password: str = Form(""),
+    is_active: str = Form(""),
+    return_tab: str = Form("supervisor"),
+) -> RedirectResponse:
+    staff = get_current_staff(request)
+    if staff is None:
+        return RedirectResponse(url="/admin/login", status_code=302)
+    if not is_admin(staff):
+        return _redirect_admin(tab="queue", err="Administrator role is required to manage staff accounts.")
+
+    safe_tab = return_tab if return_tab in {"supervisor", "general"} else "supervisor"
+    ok, message = _update_account_impl(
+        staff,
+        user_id=user_id,
+        username=username,
+        full_name=full_name,
+        role=role,
+        assigned_counter_id=assigned_counter_id,
+        new_password=new_password,
+        is_active=bool(is_active),
+    )
+    return _redirect_admin(tab=safe_tab, msg=message if ok else "", err="" if ok else message)
+
+
+@router.post("/supervisor/staff/{user_id}/toggle-active")
+def supervisor_toggle_staff_active(
+    request: Request,
+    user_id: int,
+    return_tab: str = Form("supervisor"),
+) -> RedirectResponse:
+    staff = get_current_staff(request)
+    if staff is None:
+        return RedirectResponse(url="/admin/login", status_code=302)
+    if not is_admin(staff):
+        return _redirect_admin(tab="queue", err="Administrator role is required to manage staff accounts.")
+
+    safe_tab = return_tab if return_tab in {"supervisor", "general"} else "supervisor"
+    with get_conn() as conn:
+        target = conn.execute("SELECT * FROM staff_users WHERE id = ?", (user_id,)).fetchone()
+    if target is None:
+        return _redirect_admin(tab=safe_tab, err="Staff account not found.")
+    if target["role"] == "ADMIN":
+        return _redirect_admin(tab=safe_tab, err="The Supervisor account cannot be deactivated.")
+
+    next_active = not bool(target["is_active"])
+    ok, message = _update_account_impl(
+        staff,
+        user_id=user_id,
+        username=target["username"],
+        full_name=target["full_name"],
+        role="STAFF",
+        assigned_counter_id=str(target["assigned_counter_id"] or ""),
+        new_password="",
+        is_active=next_active,
+    )
+    if ok and next_active and target["assigned_counter_id"]:
+        try:
+            queue_engine.set_counter_status(int(target["assigned_counter_id"]), "ONLINE")
+            notify_counters_changed()
+            notify_queue_changed()
+        except ValueError:
+            pass
+    return _redirect_admin(tab=safe_tab, msg=message if ok else "", err="" if ok else message)
+
+
+@router.post("/supervisor/staff/{user_id}/delete")
+def supervisor_delete_staff(
+    request: Request,
+    user_id: int,
+    return_tab: str = Form("supervisor"),
+) -> RedirectResponse:
+    staff = get_current_staff(request)
+    if staff is None:
+        return RedirectResponse(url="/admin/login", status_code=302)
+    if not is_admin(staff):
+        return _redirect_admin(tab="queue", err="Administrator role is required to delete staff accounts.")
+
+    safe_tab = return_tab if return_tab in {"supervisor", "general"} else "supervisor"
+    with get_conn() as conn:
+        target = conn.execute("SELECT * FROM staff_users WHERE id = ?", (user_id,)).fetchone()
+        if target is None:
+            return _redirect_admin(tab=safe_tab, err="Account not found.")
+        if target["role"] == "ADMIN":
+            return _redirect_admin(tab=safe_tab, err="The Supervisor account cannot be deleted.")
+        revoke_all_user_sessions(user_id)
+        conn.execute("DELETE FROM staff_users WHERE id = ?", (user_id,))
+
+    queue_engine.hydrate()
+    log_staff_action(staff, "DELETE_STAFF_ACCOUNT", target["username"], f"Removed staff account ({target['full_name']})")
+    notify_counters_changed()
+    return _redirect_admin(tab=safe_tab, msg=f"Removed staff account '{target['username']}'.")
+
+
+# ===========================================================================
+# QUEUE & COUNTER STAFF ACTIONS
+# ===========================================================================
 
 @router.post("/call-next")
 def admin_call_next(
     request: Request,
     background_tasks: BackgroundTasks,
-    counter_id: int = Form(...),
+    counter_id: int = Form(0),
     category_filter: str = Form("ALL"),
     status_filter: str = Form("ACTIVE"),
 ) -> RedirectResponse:
@@ -377,11 +1031,22 @@ def admin_call_next(
     if staff is None:
         return RedirectResponse(url="/admin/login", status_code=302)
 
+    if is_admin(staff):
+        effective_cid = counter_id or 1
+    else:
+        effective_cid = int(staff.get("assigned_counter_id") or 0)
+        if not effective_cid:
+            return _redirect_admin(tab="queue", err="Your staff account has no assigned counter.")
+
     try:
-        result = queue_engine.call_next(counter_id, staff_id=staff["id"])
+        result = queue_engine.call_next(effective_cid, staff_id=staff["id"])
     except ValueError as exc:
         return _redirect_admin(
-            tab="queue", category=category_filter, status=status_filter, counter_id=counter_id, err=str(exc)
+            tab="queue",
+            category=category_filter,
+            status=status_filter,
+            counter_id=effective_cid,
+            err=str(exc),
         )
 
     if result is None:
@@ -389,22 +1054,56 @@ def admin_call_next(
             tab="queue",
             category=category_filter,
             status=status_filter,
-            counter_id=counter_id,
-            msg="No waiting applicants in queue.",
+            counter_id=effective_cid,
+            msg="No waiting applicants assigned to your counter.",
         )
 
     ticket, counter, category = result
     background_tasks.add_task(notification_service.notify_ticket_called, ticket, counter, category)
     notification_service.log_popup(ticket["id"], ticket["queue_number"], counter["label"])
-    log_staff_action(staff, "CALL_NEXT", ticket["queue_number"], f"Called to {counter['label']}")
-    notify_ticket_called(ticket, counter["label"])
+    log_staff_action(staff, "CALL_NEXT", ticket["queue_number"], f"Called to Counter {counter['counter_number']}")
+    notify_ticket_called(ticket, counter["label"], counter_number=counter["counter_number"])
     notify_queue_changed()
+    notify_counters_changed()
     return _redirect_admin(
         tab="queue",
         category=category_filter,
         status=status_filter,
-        counter_id=counter_id,
-        msg=f"Called {display_queue_number(ticket['queue_number'])} to {counter['label']}.",
+        counter_id=effective_cid,
+        msg=f"Called {display_queue_number(ticket['queue_number'])} to Counter {counter['counter_number']}.",
+    )
+
+
+@router.post("/tickets/{queue_number}/serve")
+def admin_start_serving_ticket(
+    request: Request,
+    queue_number: str,
+    counter_id: int = Form(1),
+    category_filter: str = Form("ALL"),
+    status_filter: str = Form("ACTIVE"),
+) -> RedirectResponse:
+    staff = get_current_staff(request)
+    if staff is None:
+        return RedirectResponse(url="/admin/login", status_code=302)
+    try:
+        eff_cid = _assert_staff_owns_ticket_or_supervisor(staff, queue_number)
+        use_cid = counter_id if is_admin(staff) else eff_cid
+        ticket, counter = queue_engine.update_status(
+            queue_number, "SERVING", counter_id=use_cid, staff_id=staff["id"]
+        )
+    except (LookupError, ValueError, PermissionError) as exc:
+        return _redirect_admin(tab="queue", err=str(exc))
+
+    cnum = counter.get("counter_number") or ""
+    log_staff_action(staff, "START_SERVING", ticket["queue_number"], f"Serving at Counter {cnum}")
+    notify_queue_changed()
+    notify_counters_changed()
+    return _redirect_admin(
+        tab="queue",
+        category=category_filter,
+        status=status_filter,
+        counter_id=use_cid,
+        msg=f"Now serving {display_queue_number(ticket['queue_number'])}.",
     )
 
 
@@ -420,24 +1119,31 @@ def admin_recall_ticket(
     if staff is None:
         return RedirectResponse(url="/admin/login", status_code=302)
     try:
-        ticket, counter = queue_engine.update_status(queue_number, "CALLED", staff_id=staff["id"])
-    except (LookupError, ValueError) as exc:
+        eff_cid = _assert_staff_owns_ticket_or_supervisor(staff, queue_number)
+        use_cid = counter_id if is_admin(staff) else eff_cid
+        ticket, counter = queue_engine.update_status(
+            queue_number, "CALLED", counter_id=use_cid if not is_admin(staff) else None, staff_id=staff["id"]
+        )
+    except (LookupError, ValueError, PermissionError) as exc:
         return _redirect_admin(tab="queue", err=str(exc))
 
-    counter_label = counter.get("label") or "Assigned Counter"
+    cnum = counter.get("counter_number")
+    counter_label = f"Counter {cnum}" if cnum else (counter.get("label") or "Assigned Counter")
     notification_service.log_popup(ticket["id"], ticket["queue_number"], counter_label)
     log_staff_action(staff, "RECALL", ticket["queue_number"], f"Recalled at {counter_label}")
     notify_ticket_called(
         ticket,
         counter_label,
         message=f"Recall: {display_queue_number(ticket['queue_number'])}, please proceed to {counter_label}.",
+        counter_number=cnum,
     )
     notify_queue_changed()
+    notify_counters_changed()
     return _redirect_admin(
         tab="queue",
         category=category_filter,
         status=status_filter,
-        counter_id=counter_id,
+        counter_id=use_cid,
         msg=f"Recalled {display_queue_number(ticket['queue_number'])}.",
     )
 
@@ -454,6 +1160,8 @@ def admin_transfer_ticket(
     staff = get_current_staff(request)
     if staff is None:
         return RedirectResponse(url="/admin/login", status_code=302)
+    if not is_admin(staff):
+        return _redirect_admin(tab="queue", err="Administrator role is required to transfer tickets between counters.")
     try:
         ticket, counter = queue_engine.update_status(
             queue_number, "CALLED", counter_id=target_counter_id, staff_id=staff["id"]
@@ -461,20 +1169,23 @@ def admin_transfer_ticket(
     except (LookupError, ValueError) as exc:
         return _redirect_admin(tab="queue", err=str(exc))
 
-    counter_label = counter.get("label") or f"Counter {target_counter_id}"
-    log_staff_action(staff, "TRANSFER", ticket["queue_number"], f"Transferred to {counter_label}")
+    cnum = counter.get("counter_number") or target_counter_id
+    counter_label = counter.get("label") or f"Counter {cnum}"
+    log_staff_action(staff, "TRANSFER", ticket["queue_number"], f"Transferred to Counter {cnum}")
     notify_ticket_called(
         ticket,
         counter_label,
-        message=f"Transferred: {display_queue_number(ticket['queue_number'])}, please proceed to {counter_label}.",
+        message=f"Transferred: {display_queue_number(ticket['queue_number'])}, please proceed to Counter {cnum}.",
+        counter_number=cnum,
     )
     notify_queue_changed()
+    notify_counters_changed()
     return _redirect_admin(
         tab="queue",
         category=category_filter,
         status=status_filter,
         counter_id=counter_id,
-        msg=f"Transferred {display_queue_number(ticket['queue_number'])} to {counter_label}.",
+        msg=f"Transferred {display_queue_number(ticket['queue_number'])} to Counter {cnum}.",
     )
 
 
@@ -490,17 +1201,20 @@ def admin_skip_ticket(
     if staff is None:
         return RedirectResponse(url="/admin/login", status_code=302)
     try:
+        eff_cid = _assert_staff_owns_ticket_or_supervisor(staff, queue_number)
+        use_cid = counter_id if is_admin(staff) else eff_cid
         ticket, _ = queue_engine.update_status(queue_number, "SKIPPED", staff_id=staff["id"])
-    except (LookupError, ValueError) as exc:
+    except (LookupError, ValueError, PermissionError) as exc:
         return _redirect_admin(tab="queue", err=str(exc))
 
     log_staff_action(staff, "SKIP", ticket["queue_number"], "Marked as skipped / no-show")
     notify_queue_changed()
+    notify_counters_changed()
     return _redirect_admin(
         tab="queue",
         category=category_filter,
         status=status_filter,
-        counter_id=counter_id,
+        counter_id=use_cid,
         msg=f"Marked {display_queue_number(ticket['queue_number'])} as Skipped.",
     )
 
@@ -517,19 +1231,22 @@ def admin_complete_ticket(
     if staff is None:
         return RedirectResponse(url="/admin/login", status_code=302)
     try:
+        eff_cid = _assert_staff_owns_ticket_or_supervisor(staff, queue_number)
+        use_cid = counter_id if is_admin(staff) else eff_cid
         ticket, _ = queue_engine.update_status(queue_number, "COMPLETED", staff_id=staff["id"])
-    except (LookupError, ValueError) as exc:
+    except (LookupError, ValueError, PermissionError) as exc:
         return _redirect_admin(tab="queue", err=str(exc))
 
     secs = ticket.get("processing_seconds")
     dur_note = f"Processing time recorded: {secs}s" if secs is not None else "Completed"
     log_staff_action(staff, "MARK_DONE", ticket["queue_number"], dur_note)
     notify_queue_changed()
+    notify_counters_changed()
     return _redirect_admin(
         tab="queue",
         category=category_filter,
         status=status_filter,
-        counter_id=counter_id,
+        counter_id=use_cid,
         msg=f"Marked {display_queue_number(ticket['queue_number'])} as Done.",
     )
 
@@ -556,24 +1273,27 @@ def admin_void_ticket(
         )
 
     try:
+        eff_cid = _assert_staff_owns_ticket_or_supervisor(staff, queue_number)
+        use_cid = counter_id if is_admin(staff) else eff_cid
         ticket, _ = queue_engine.update_status(
             queue_number,
             "CANCELLED",
             staff_id=staff["id"],
             cancel_reason=cancel_reason.strip(),
         )
-    except (LookupError, ValueError) as exc:
+    except (LookupError, ValueError, PermissionError) as exc:
         return _redirect_admin(tab="queue", err=str(exc))
 
     log_staff_action(
         staff, "VOID_TICKET", ticket["queue_number"], f"Reason: {cancel_reason.strip()}"
     )
     notify_queue_changed()
+    notify_counters_changed()
     return _redirect_admin(
         tab="queue",
         category=category_filter,
         status=status_filter,
-        counter_id=counter_id,
+        counter_id=use_cid,
         msg=f"Voided {display_queue_number(ticket['queue_number'])}.",
     )
 
@@ -588,8 +1308,11 @@ def admin_undo_action(
     staff = get_current_staff(request)
     if staff is None:
         return RedirectResponse(url="/admin/login", status_code=302)
+    if not is_admin(staff):
+        return _redirect_admin(tab="queue", err="Administrator role is required to undo global queue actions.")
     undone = queue_engine.undo_last_action()
     notify_queue_changed()
+    notify_counters_changed()
     if undone is None:
         return _redirect_admin(
             tab="queue", category=category_filter, status=status_filter, counter_id=counter_id, msg="Nothing to undo."
@@ -607,7 +1330,7 @@ def admin_undo_action(
 
 
 # ===========================================================================
-# MODULE B: ANALYTICS, EXPORTS (CSV / XLSX / PDF) & ANNUAL ARCHIVING
+# ANALYTICS, EXPORTS (CSV / XLSX / PDF) & ANNUAL ARCHIVING
 # ===========================================================================
 
 @router.get("/export")
@@ -688,7 +1411,7 @@ def admin_archive_year_route(
 
 
 # ===========================================================================
-# MODULE C: LIVE DISPLAY SETTINGS (DRAFT ISOLATION -> PREVIEW -> PUBLISH)
+# LIVE DISPLAY SETTINGS (DRAFT ISOLATION -> PREVIEW -> PUBLISH)
 # ===========================================================================
 
 def _mark_display_draft_dirty(conn: sqlite3.Connection) -> None:
@@ -714,7 +1437,7 @@ def admin_save_display_draft(
 
     duration = max(3, min(120, int(draft_slide_seconds or 8)))
     effect = "fade" if draft_transition_effect == "fade" else "cascade"
-    panels = max(1, min(8, int(draft_panel_count or 4)))
+    panels = max(1, min(4, int(draft_panel_count or 4)))
     chime = draft_chime_style if draft_chime_style in {"chime", "airport", "none"} else "chime"
     voice = 1 if draft_voice_enabled else 0
 
@@ -890,7 +1613,7 @@ def admin_publish_display_to_tv(request: Request) -> RedirectResponse:
     if not is_admin(staff):
         return RedirectResponse(url="/admin/login", status_code=302)
 
-    publisher = staff.get("full_name") or staff.get("username") or "Admin"
+    publisher = staff.get("full_name") or staff.get("username") or "Supervisor"
     queue_engine.publish_monitor_draft(published_by=publisher)
     log_staff_action(staff, "PUBLISH_TV_DISPLAY", "monitor", "Published draft display settings & playlist to TV")
     notify_monitor_reload()
@@ -898,7 +1621,7 @@ def admin_publish_display_to_tv(request: Request) -> RedirectResponse:
 
 
 # ===========================================================================
-# MODULE D: APPLICATION SETTINGS (SERVICES, SEQUENTIAL PREFIXES, DELETE GUARD)
+# SERVICE CATEGORIES MANAGEMENT (SEQUENTIAL PREFIXES, DELETE GUARD)
 # ===========================================================================
 
 @router.post("/services/create")
@@ -948,10 +1671,10 @@ def admin_create_service(
 
     queue_engine.hydrate()
     log_staff_action(staff, "CREATE_SERVICE", clean_code, name.strip())
-    notify_monitor_reload()
+    notify_counters_changed()
     return _redirect_admin(
         tab="services",
-        msg=f"Created service [{clean_code}] {name.strip()}. Assign an active counter to make it visible on the public portal.",
+        msg=f"Created service '{name.strip()}'. Assign it to an active counter in Service Assignment to show on the portal.",
     )
 
 
@@ -985,7 +1708,7 @@ def admin_edit_service(
         )
     queue_engine.hydrate()
     log_staff_action(staff, "EDIT_SERVICE", f"id:{cat_id}", name.strip())
-    notify_monitor_reload()
+    notify_counters_changed()
     return _redirect_admin(tab="services", msg=f"Updated service '{name.strip()}'.")
 
 
@@ -1004,7 +1727,8 @@ def admin_toggle_service(request: Request, cat_id: int, field: str = Form(...)) 
         )
     queue_engine.hydrate()
     log_staff_action(staff, "TOGGLE_SERVICE", f"id:{cat_id}", f"Toggled {field}")
-    notify_monitor_reload()
+    notify_counters_changed()
+    notify_queue_changed()
     return _redirect_admin(tab="services", msg="Service status updated.")
 
 
@@ -1023,26 +1747,34 @@ def admin_delete_service(request: Request, cat_id: int) -> RedirectResponse:
             "SELECT COUNT(*) AS cnt FROM queue_tickets WHERE category_id = ?", (cat_id,)
         ).fetchone()
         if used and int(used["cnt"]) > 0:
-            # Module D rule: strictly prevent deletion of categories with existing transaction records
             return _redirect_admin(
                 tab="services",
-                err=f"Cannot delete [{cat_row['code']}] '{cat_row['name']}' because it has {used['cnt']} historical transaction record(s). Deactivate it instead.",
+                err=f"Cannot delete '{cat_row['name']}' because it has {used['cnt']} historical transaction record(s). Deactivate it instead.",
             )
 
-        conn.execute(
-            "UPDATE counters SET default_category_code = NULL WHERE default_category_code = ?",
-            (cat_row["code"],),
-        )
+        # Remove code from any counter's assigned_categories JSON
+        code_up = cat_row["code"].upper()
+        for crow in conn.execute("SELECT id, assigned_categories, default_category_code FROM counters").fetchall():
+            try:
+                cur_codes = [str(x).upper() for x in json.loads(crow["assigned_categories"] or "[]")]
+            except json.JSONDecodeError:
+                cur_codes = []
+            if code_up in cur_codes:
+                next_codes = [c for c in cur_codes if c != code_up]
+                conn.execute(
+                    "UPDATE counters SET assigned_categories = ?, default_category_code = ? WHERE id = ?",
+                    (json.dumps(next_codes), next_codes[0] if next_codes else None, crow["id"]),
+                )
         conn.execute("DELETE FROM service_categories WHERE id = ?", (cat_id,))
 
     queue_engine.hydrate()
     log_staff_action(staff, "DELETE_SERVICE", cat_row["code"], cat_row["name"])
-    notify_monitor_reload()
-    return _redirect_admin(tab="services", msg=f"Deleted unused service [{cat_row['code']}].")
+    notify_counters_changed()
+    return _redirect_admin(tab="services", msg=f"Deleted unused service '{cat_row['name']}'.")
 
 
 # ===========================================================================
-# MODULE E: GENERAL SETTINGS (APPEARANCE, USERS, PREFERENCES, SECURITY)
+# GENERAL SETTINGS (APPEARANCE, PREFERENCES, SESSIONS & LEGACY USER ROUTES)
 # ===========================================================================
 
 @router.post("/general/preferences")
@@ -1052,7 +1784,7 @@ def admin_save_preferences(
     timezone: str = Form("Asia/Manila"),
     date_format: str = Form("YYYY-MM-DD"),
     sound_enabled: str = Form(""),
-    default_admin_page: str = Form("queue"),
+    default_admin_page: str = Form("supervisor"),
 ) -> RedirectResponse:
     staff = get_current_staff(request)
     if not is_admin(staff):
@@ -1087,33 +1819,22 @@ def admin_create_staff_user(
     if not is_admin(staff):
         return RedirectResponse(url="/admin/login", status_code=302)
 
-    clean_user = username.strip()
-    if len(clean_user) < 3 or len(password) < 6:
-        return _redirect_admin(
-            tab="general", err="Username must be >=3 chars and password >=6 chars."
-        )
-    role_val = "ADMIN" if role.upper() == "ADMIN" else "STAFF"
-    cid = int(assigned_counter_id) if assigned_counter_id.strip().isdigit() else None
-
-    try:
-        with get_conn() as conn:
-            conn.execute(
-                """INSERT INTO staff_users
-                       (username, full_name, role, assigned_counter_id, password_hash, is_active, created_at)
-                   VALUES (?, ?, ?, ?, ?, 1, ?)""",
-                (clean_user, full_name.strip(), role_val, cid, hash_password(password), now_str()),
-            )
-    except sqlite3.IntegrityError:
-        return _redirect_admin(tab="general", err=f"Username '{clean_user}' already exists.")
-
-    log_staff_action(staff, "CREATE_USER", clean_user, f"Role={role_val}")
-    return _redirect_admin(tab="general", msg=f"Created {role_val} account '{clean_user}'.")
+    ok, message = _create_staff_counter_account_impl(
+        staff,
+        username=username,
+        full_name=full_name,
+        role=role,
+        assigned_counter_id=assigned_counter_id,
+        password=password,
+    )
+    return _redirect_admin(tab="general", msg=message if ok else "", err="" if ok else message)
 
 
 @router.post("/general/users/{user_id}/update")
 def admin_update_staff_user(
     request: Request,
     user_id: int,
+    username: str = Form(""),
     full_name: str = Form(...),
     role: str = Form("STAFF"),
     assigned_counter_id: str = Form(""),
@@ -1124,33 +1845,17 @@ def admin_update_staff_user(
     if not is_admin(staff):
         return RedirectResponse(url="/admin/login", status_code=302)
 
-    role_val = "ADMIN" if role.upper() == "ADMIN" else "STAFF"
-    cid = int(assigned_counter_id) if assigned_counter_id.strip().isdigit() else None
-    active_val = 1 if is_active else 0
-
-    if user_id == staff["id"] and active_val == 0:
-        return _redirect_admin(tab="general", err="You cannot deactivate your own active account.")
-
-    with get_conn() as conn:
-        if new_password.strip():
-            if len(new_password.strip()) < 6:
-                return _redirect_admin(tab="general", err="New password must be at least 6 characters.")
-            conn.execute(
-                """UPDATE staff_users
-                   SET full_name = ?, role = ?, assigned_counter_id = ?, is_active = ?, password_hash = ?
-                   WHERE id = ?""",
-                (full_name.strip(), role_val, cid, active_val, hash_password(new_password.strip()), user_id),
-            )
-        else:
-            conn.execute(
-                """UPDATE staff_users
-                   SET full_name = ?, role = ?, assigned_counter_id = ?, is_active = ?
-                   WHERE id = ?""",
-                (full_name.strip(), role_val, cid, active_val, user_id),
-            )
-
-    log_staff_action(staff, "UPDATE_USER", f"user_id:{user_id}", f"Role={role_val}, Active={active_val}")
-    return _redirect_admin(tab="general", msg="User account updated.")
+    ok, message = _update_account_impl(
+        staff,
+        user_id=user_id,
+        username=username,
+        full_name=full_name,
+        role=role,
+        assigned_counter_id=assigned_counter_id,
+        new_password=new_password,
+        is_active=bool(is_active),
+    )
+    return _redirect_admin(tab="general", msg=message if ok else "", err="" if ok else message)
 
 
 @router.post("/general/sessions/revoke")
@@ -1161,6 +1866,25 @@ def admin_revoke_session_route(
     staff = get_current_staff(request)
     if not is_admin(staff):
         return RedirectResponse(url="/admin/login", status_code=302)
+
+    with get_conn() as conn:
+        srow = conn.execute(
+            """SELECT ss.staff_id, su.role, su.assigned_counter_id, su.username
+               FROM staff_sessions ss
+               JOIN staff_users su ON su.id = ss.staff_id
+               WHERE ss.session_token = ?""",
+            (session_token,),
+        ).fetchone()
+
     revoke_session(session_token)
+    if srow and srow["role"] == "STAFF" and srow["assigned_counter_id"]:
+        if count_active_sessions_for_user(int(srow["staff_id"])) == 0:
+            try:
+                queue_engine.set_counter_status(int(srow["assigned_counter_id"]), "OFFLINE")
+            except ValueError:
+                pass
+
     log_staff_action(staff, "REVOKE_SESSION", session_token[:10], "Session terminated")
+    notify_counters_changed()
+    notify_queue_changed()
     return _redirect_admin(tab="general", msg="Session revoked.")

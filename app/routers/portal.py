@@ -10,7 +10,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from app.services.categorizer import categorize_purpose
 from app.services.notifications import notification_service
 from app.services.queue_engine import queue_engine
-from app.services.realtime import notify_queue_changed
+from app.services.realtime import notify_counters_changed, notify_queue_changed
 from app.templating import templates
 
 router = APIRouter()
@@ -203,6 +203,7 @@ def portal_confirm_generate(
 
     background_tasks.add_task(notification_service.notify_ticket_created, ticket, category)
     notify_queue_changed()
+    notify_counters_changed()
 
     response = RedirectResponse(
         url=f"/portal?ticket={ticket['queue_number']}", status_code=303
@@ -228,6 +229,7 @@ def portal_cancel_ticket(queue_number: str = Form(...)) -> RedirectResponse:
             record_undo=False,
         )
         notify_queue_changed()
+        notify_counters_changed()
 
     response = RedirectResponse(url="/portal", status_code=303)
     response.delete_cookie(ACTIVE_TICKET_COOKIE)

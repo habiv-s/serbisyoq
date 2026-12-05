@@ -1,0 +1,589 @@
+<!-- =========================================================================
+     UNIFIED SUPERVISOR DASHBOARD (Single Tab):
+       1. Counter Monitoring & Per-Counter "+ Add Services" Aligned Checklist Modal
+       2. Service Transfer Modal
+       3. Staff Counter Account Management (Max 4 Staff + 1 Separate Supervisor)
+       4. Portal Visibility & Audit Drawers
+     ========================================================================= -->
+<div class="form-stack" data-supervisor-live="1">
+  <!-- Modal 1: Add Counter + Initial Aligned Service Checklist -->
+  {% if configured_counters | length < 4 %}
+  <dialog id="add-counter-dialog" class="sq-dialog" style="max-width: 540px;">
+    <h3 style="margin: 0; font-size: 1.15rem; color: #761522;">+ Add New Service Counter</h3>
+    <p style="margin: 0.25rem 0 0; font-size: 0.82rem; color: #64748b;">
+      Check which PESO services will be available at this counter (you can also update them anytime).
+    </p>
+    <form method="post" action="/admin/counters/add" class="form-stack" style="margin-top: 1rem;">
+      <div class="flex-between">
+        <span class="mini-label">Available Services Checklist</span>
+        <div class="flex-row" style="gap: 0.4rem;">
+          <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            onclick="document.querySelectorAll('#add-counter-dialog input[name=assigned_codes]').forEach(cb => cb.checked = true)"
+          >Select All</button>
+          <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            onclick="document.querySelectorAll('#add-counter-dialog input[name=assigned_codes]').forEach(cb => cb.checked = false)"
+          >Clear</button>
+        </div>
+      </div>
+
+      <div class="aligned-checklist-box">
+        {% for cat in all_categories if cat.is_active %}
+        <div class="checklist-row-wrap">
+          <label class="aligned-checklist-row">
+            <input type="checkbox" name="assigned_codes" value="{{ cat.code }}" />
+            <span class="aligned-checklist-text">{{ cat.name }}</span>
+          </label>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="flex-row" style="justify-content: flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('add-counter-dialog').close()">Cancel</button>
+        <button type="submit" class="btn btn-maroon btn-sm">+ Add Counter</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+
+  <!-- Modal 2: Per-Counter "+ Add / Manage Services" Aligned Checklist -->
+  <dialog id="counter-services-dialog" class="sq-dialog" style="max-width: 540px;">
+    <h3 style="margin: 0; font-size: 1.15rem; color: #761522;">
+      ✓ Available Services — <span id="csd-counter-title">Counter</span>
+    </h3>
+    <p style="margin: 0.25rem 0 0; font-size: 0.82rem; color: #64748b;">
+      Check the services available on this counter. Changes immediately sync to the Application Portal and Live TV.
+    </p>
+    <form id="counter-services-form" method="post" action="" class="form-stack" style="margin-top: 1rem;">
+      <input type="hidden" name="return_tab" value="supervisor" />
+      <div class="flex-between">
+        <span class="mini-label">PESO Services Checklist</span>
+        <div class="flex-row" style="gap: 0.4rem;">
+          <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            onclick="document.querySelectorAll('#counter-services-form input[name=assigned_codes]').forEach(cb => cb.checked = true)"
+          >Select All</button>
+          <button
+            type="button"
+            class="btn btn-outline btn-sm"
+            onclick="document.querySelectorAll('#counter-services-form input[name=assigned_codes]').forEach(cb => cb.checked = false)"
+          >Clear</button>
+        </div>
+      </div>
+
+      <div class="aligned-checklist-box">
+        {% for cat in all_categories if cat.is_active %}
+        <div class="checklist-row-wrap">
+          <label class="aligned-checklist-row">
+            <input type="checkbox" name="assigned_codes" value="{{ cat.code }}" data-svc-code="{{ cat.code }}" />
+            <span class="aligned-checklist-text">{{ cat.name }}</span>
+          </label>
+        </div>
+        {% endfor %}
+      </div>
+
+      <div class="flex-row" style="justify-content: flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('counter-services-dialog').close()">Cancel</button>
+        <button type="submit" class="btn btn-maroon btn-sm">Save Counter Services</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal 3: Transfer / Share Service Between Counters -->
+  {% if configured_counters | length >= 2 %}
+  <dialog id="transfer-service-dialog" class="sq-dialog" style="max-width: 500px;">
+    <h3 style="margin: 0; font-size: 1.15rem; color: #761522;">⇄ Transfer or Share Service</h3>
+    <p style="margin: 0.25rem 0 0; font-size: 0.8rem; color: #64748b;">
+      Move a service to another counter or share it across multiple active counters. Existing tickets are preserved.
+    </p>
+    <form method="post" action="/admin/assignments/transfer" class="form-stack" style="margin-top: 1rem;">
+      <div>
+        <label class="field-label">Service</label>
+        <select name="service_code" required class="input">
+          {% for cat in all_categories if cat.is_active %}
+          <option value="{{ cat.code }}">{{ cat.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="grid-2">
+        <div>
+          <label class="field-label">From Counter</label>
+          <select name="from_counter_id" required class="input">
+            {% for c in configured_counters %}
+            <option value="{{ c.id }}">Counter {{ c.counter_number }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div>
+          <label class="field-label">To Counter</label>
+          <select name="to_counter_id" required class="input">
+            {% for c in configured_counters %}
+            <option value="{{ c.id }}" {% if loop.index == 2 %}selected{% endif %}>Counter {{ c.counter_number }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="field-label">Action</label>
+        <select name="mode" class="input">
+          <option value="move">Move to Destination Counter</option>
+          <option value="share">Share Across Both Counters</option>
+        </select>
+      </div>
+      <div class="flex-row" style="justify-content: flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('transfer-service-dialog').close()">Cancel</button>
+        <button type="submit" class="btn btn-maroon btn-sm">Apply Transfer</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+
+  <!-- Modal 4: Create Staff Counter Account -->
+  {% if staff_slots_remaining > 0 and unassigned_counters %}
+  <dialog id="create-staff-dialog" class="sq-dialog" style="max-width: 480px;">
+    <h3 style="margin: 0; font-size: 1.15rem; color: #761522;">+ Create Staff Counter Account</h3>
+    <p style="margin: 0.25rem 0 0; font-size: 0.8rem; color: #64748b;">
+      {{ staff_slots_remaining }} of {{ max_staff_accounts }} counter staff slot{{ 's' if staff_slots_remaining != 1 else '' }} available. Each staff member corresponds to one counter.
+    </p>
+    <form method="post" action="/admin/supervisor/staff/create" class="form-stack" style="margin-top: 1rem;">
+      <input type="hidden" name="return_tab" value="supervisor" />
+      <div class="grid-2">
+        <div>
+          <label class="field-label">Username</label>
+          <input type="text" name="username" required minlength="3" placeholder="e.g. staff.c1" class="input" />
+        </div>
+        <div>
+          <label class="field-label">Assigned Counter</label>
+          <select name="assigned_counter_id" required class="input">
+            {% for uc in unassigned_counters %}
+            <option value="{{ uc.id }}">Counter {{ uc.counter_number }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="field-label">Staff Full Name</label>
+        <input type="text" name="full_name" required placeholder="e.g. Officer Ana Santos" class="input" />
+      </div>
+      <div>
+        <label class="field-label">Initial Password</label>
+        <input type="password" name="password" required minlength="6" placeholder="Minimum 6 characters" class="input" />
+      </div>
+      <div class="flex-row" style="justify-content: flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('create-staff-dialog').close()">Cancel</button>
+        <button type="submit" class="btn btn-maroon btn-sm">Create Account</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+
+  <!-- Modal 5: Edit Staff Counter Account -->
+  <dialog id="edit-staff-dialog" class="sq-dialog" style="max-width: 480px;">
+    <h3 style="margin: 0; font-size: 1.15rem; color: #761522;">✎ Edit Staff Counter Account</h3>
+    <form id="edit-staff-form" method="post" action="" class="form-stack" style="margin-top: 1rem;">
+      <input type="hidden" name="return_tab" value="supervisor" />
+      <input type="hidden" name="role" value="STAFF" />
+      <input type="hidden" id="esf-active" name="is_active" value="1" />
+      <div class="grid-2">
+        <div>
+          <label class="field-label">Username</label>
+          <input id="esf-username" type="text" name="username" required minlength="3" class="input" />
+        </div>
+        <div>
+          <label class="field-label">Assigned Counter</label>
+          <select id="esf-counter" name="assigned_counter_id" required class="input">
+            {% for c in counters %}
+            <option value="{{ c.id }}">Counter {{ c.counter_number }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div>
+        <label class="field-label">Full Name</label>
+        <input id="esf-fullname" type="text" name="full_name" required class="input" />
+      </div>
+      <div>
+        <label class="field-label">New Password <span class="field-hint">(Leave blank to keep current)</span></label>
+        <input type="password" name="new_password" minlength="6" placeholder="Optional new password" class="input" />
+      </div>
+      <div class="flex-row" style="justify-content: flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('edit-staff-dialog').close()">Cancel</button>
+        <button type="submit" class="btn btn-maroon btn-sm">Save Changes</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal 6: Edit Supervisor Account -->
+  {% if supervisor_account %}
+  <dialog id="edit-supervisor-dialog" class="sq-dialog" style="max-width: 460px;">
+    <h3 style="margin: 0; font-size: 1.15rem; color: #761522;">👑 Edit Supervisor Account</h3>
+    <p style="margin: 0.25rem 0 0; font-size: 0.8rem; color: #64748b;">
+      The Supervisor account has full system access and remains separate from the 4 staff counters.
+    </p>
+    <form method="post" action="/admin/supervisor/staff/{{ supervisor_account.id }}/update" class="form-stack" style="margin-top: 1rem;">
+      <input type="hidden" name="return_tab" value="supervisor" />
+      <input type="hidden" name="role" value="ADMIN" />
+      <input type="hidden" name="is_active" value="1" />
+      <div>
+        <label class="field-label">Username</label>
+        <input type="text" name="username" value="{{ supervisor_account.username }}" required minlength="3" class="input" />
+      </div>
+      <div>
+        <label class="field-label">Display Name</label>
+        <input type="text" name="full_name" value="{{ supervisor_account.full_name }}" required class="input" />
+      </div>
+      <div>
+        <label class="field-label">New Password <span class="field-hint">(Optional)</span></label>
+        <input type="password" name="new_password" minlength="6" placeholder="Leave blank to keep current" class="input" />
+      </div>
+      <div class="flex-row" style="justify-content: flex-end;">
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('edit-supervisor-dialog').close()">Cancel</button>
+        <button type="submit" class="btn btn-maroon btn-sm">Update Supervisor</button>
+      </div>
+    </form>
+  </dialog>
+  {% endif %}
+
+  <!-- 1. Compact KPI Overview -->
+  {% set avail_cnt = configured_counters | selectattr('display_status', 'equalto', 'Available') | list | length %}
+  {% set serv_cnt  = configured_counters | selectattr('display_status', 'equalto', 'Serving') | list | length %}
+  {% set unav_cnt  = configured_counters | selectattr('display_status', 'equalto', 'Unavailable') | list | length %}
+  <div class="kpi-grid">
+    <div class="kpi-tile">
+      <div class="kpi-label">Configured Counters</div>
+      <div class="kpi-value">{{ configured_counters | length }} / 4</div>
+    </div>
+    <div class="kpi-tile" style="border-color: #86efac; background: #f0fdf4;">
+      <div class="kpi-label" style="color: #166534;">Available</div>
+      <div class="kpi-value" style="color: #15803d;" data-sup-kpi="available">{{ avail_cnt }}</div>
+    </div>
+    <div class="kpi-tile" style="border-color: #fde047; background: #fefce8;">
+      <div class="kpi-label" style="color: #854d0e;">Serving</div>
+      <div class="kpi-value" style="color: #a16207;" data-sup-kpi="serving">{{ serv_cnt }}</div>
+    </div>
+    <div class="kpi-tile" style="border-color: #cbd5e1; background: #f8fafc;">
+      <div class="kpi-label" style="color: #475569;">Unavailable</div>
+      <div class="kpi-value" style="color: #b91c1c;" data-sup-kpi="unavailable">{{ unav_cnt }}</div>
+    </div>
+  </div>
+
+  <!-- 2. Real-Time Counter Monitoring & Service Assignment (Unified) -->
+  <section class="card form-stack">
+    <div class="flex-between">
+      <div>
+        <h2 class="section-title-clean">Counter Monitoring &amp; Service Assignment</h2>
+        <p class="section-sub-clean">
+          Add up to 4 counters, monitor their live status, and click <strong>+ Add Services</strong> on any counter to check its available services.
+        </p>
+      </div>
+      <div class="flex-row">
+        {% if configured_counters | length >= 2 %}
+        <button type="button" class="btn btn-gold btn-sm" onclick="document.getElementById('transfer-service-dialog').showModal()">
+          ⇄ Transfer Service
+        </button>
+        {% endif %}
+        {% if configured_counters | length < 4 %}
+        <button type="button" class="btn btn-maroon btn-sm" onclick="document.getElementById('add-counter-dialog').showModal()">
+          + Add Counter ({{ configured_counters | length }}/4)
+        </button>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if configured_counters %}
+    <div class="grid-2">
+      {% for c in configured_counters %}
+      <div
+        class="counter-monitor-card counter-state-{{ c.status_key }}"
+        data-sup-counter="{{ c.id }}"
+      >
+        <div class="flex-between">
+          <div class="flex-row" style="gap: 0.5rem;">
+            <strong style="font-size: 1.12rem; color: #1e293b;">Counter {{ c.counter_number }}</strong>
+            <span class="counter-pill counter-pill-{{ c.status_key }}" data-sup-status>
+              ● {{ c.display_status }}
+            </span>
+          </div>
+
+          <div class="flex-row" style="gap: 0.35rem;">
+            <button
+              type="button"
+              class="btn btn-gold btn-sm"
+              data-cid="{{ c.id }}"
+              data-cnum="{{ c.counter_number }}"
+              data-codes="{{ c.assigned_categories | join(',') }}"
+              onclick="
+                const b = this;
+                const activeCodes = new Set((b.dataset.codes || '').split(',').filter(Boolean));
+                document.getElementById('csd-counter-title').textContent = 'Counter ' + b.dataset.cnum;
+                document.getElementById('counter-services-form').action = '/admin/counters/' + b.dataset.cid + '/update';
+                document.querySelectorAll('#counter-services-form input[name=assigned_codes]').forEach(cb => {
+                  cb.checked = activeCodes.has(cb.value);
+                });
+                document.getElementById('counter-services-dialog').showModal();
+              "
+            >+ Add Services</button>
+
+            <form method="post" action="/admin/counters/{{ c.id }}/toggle-status">
+              <input type="hidden" name="return_tab" value="supervisor" />
+              <input type="hidden" name="target_status" value="{{ 'OFFLINE' if c.is_active_counter else 'ONLINE' }}" />
+              <button type="submit" class="btn btn-sm {% if c.is_active_counter %}btn-outline{% else %}btn-green{% endif %}">
+                {{ 'Deactivate' if c.is_active_counter else 'Activate' }}
+              </button>
+            </form>
+
+            <form method="post" action="/admin/counters/{{ c.id }}/configure" onsubmit="return confirm('Remove Counter {{ c.counter_number }} from active counters?')">
+              <input type="hidden" name="return_tab" value="supervisor" />
+              <input type="hidden" name="is_configured" value="0" />
+              <button type="submit" class="btn btn-outline btn-sm" style="color: #be123c;" title="Remove Counter">
+                Remove
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Clean 3-Stat Row -->
+        <div class="counter-stats-strip">
+          <div>
+            <span class="mini-label">Assigned Staff</span>
+            <div style="font-weight: 700; font-size: 0.86rem;" data-sup-staff>
+              {% if c.staff_id %}
+                {{ c.staff_full_name }}
+                <span style="font-size: 0.72rem; color: {{ '#15803d' if c.staff_logged_in else '#64748b' }};">
+                  ({{ 'Online' if c.staff_logged_in else ('Inactive' if not c.staff_is_active else 'Offline') }})
+                </span>
+              {% else %}
+                <span style="color: #94a3b8;">Unassigned</span>
+              {% endif %}
+            </div>
+          </div>
+
+          <div>
+            <span class="mini-label">Serving Ticket</span>
+            <div style="font-weight: 900; font-size: 1.25rem; color: #761522;" data-sup-ticket>
+              {{ (c.current_ticket.queue_number | qnum) if c.current_ticket else 'None' }}
+            </div>
+            <div style="font-size: 0.72rem; color: #64748b;" data-sup-applicant>
+              {% if c.current_ticket %}{{ c.current_ticket.applicant_name }}{% else %}&nbsp;{% endif %}
+            </div>
+          </div>
+
+          <div style="text-align: right;">
+            <span class="mini-label">Queue Load</span>
+            <div style="font-size: 0.84rem;">
+              Waiting: <strong data-sup-waiting>{{ c.waiting_count }}</strong> • Done: <strong data-sup-done>{{ c.completed_today_count }}</strong>
+            </div>
+            <div style="font-size: 0.74rem; color: #64748b;">
+              Next: <strong data-sup-next>{{ c.up_next_ticket.queue_number | qnum if c.up_next_ticket else '---' }}</strong>
+            </div>
+          </div>
+        </div>
+
+        <!-- Assigned Services Separated List -->
+        <div>
+          <span class="mini-label">Available Services ({{ c.assigned_services | length }})</span>
+          <ul class="counter-service-list" data-sup-services>
+            {% for svc in c.assigned_services %}
+            <li class="counter-service-item">
+              <span class="counter-service-check">✓</span>
+              <span>{{ svc.name }}</span>
+            </li>
+            {% else %}
+            <li class="counter-service-empty">No services selected yet — click "+ Add Services"</li>
+            {% endfor %}
+          </ul>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="portal-section-box" style="text-align: center; border-style: dashed; padding: 2.2rem 1.5rem;">
+      <p style="margin: 0; font-size: 1rem; font-weight: 800; color: #761522;">No Counters Configured Yet</p>
+      <p style="margin: 0.35rem auto 1.1rem; max-width: 460px; font-size: 0.84rem; color: #64748b;">
+        Start by adding Counter 1 and checking which PESO services are available on it. Configured counters appear automatically on the Live TV Monitor.
+      </p>
+      <button type="button" class="btn btn-maroon" onclick="document.getElementById('add-counter-dialog').showModal()">
+        + Add Counter 1
+      </button>
+    </div>
+    {% endif %}
+  </section>
+
+  <!-- 3. Staff Counter Account Management -->
+  <section class="card form-stack">
+    <div class="flex-between">
+      <div>
+        <h2 class="section-title-clean">Staff Counter Account Management ({{ staff_counter_accounts | length }} / {{ max_staff_accounts }})</h2>
+        <p class="section-sub-clean">
+          1 Supervisor account (separate from counters) and up to {{ max_staff_accounts }} Staff Counter accounts (one per configured counter).
+        </p>
+      </div>
+
+      <div class="flex-row">
+        {% if supervisor_account %}
+        <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('edit-supervisor-dialog').showModal()">
+          👑 Supervisor ({{ supervisor_account.username }})
+        </button>
+        {% endif %}
+        {% if staff_slots_remaining > 0 and unassigned_counters %}
+        <button type="button" class="btn btn-maroon btn-sm" onclick="document.getElementById('create-staff-dialog').showModal()">
+          + Add Staff Counter Account
+        </button>
+        {% endif %}
+      </div>
+    </div>
+
+    {% if not configured_counters and not staff_counter_accounts %}
+    <div class="portal-section-box" style="font-size: 0.83rem; color: #64748b;">
+      Add a counter above first to create and assign a corresponding Staff Counter account.
+    </div>
+    {% else %}
+    <div style="overflow-x: auto;">
+      <table class="ledger-table">
+        <thead>
+          <tr>
+            <th>Counter</th>
+            <th>Staff Name</th>
+            <th>Username</th>
+            <th>Status</th>
+            <th style="text-align: right;">Manage</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for u in staff_counter_accounts %}
+          <tr style="{% if not u.is_active %}opacity: 0.65;{% endif %}">
+            <td style="font-weight: 800;">Counter {{ u.counter_number or '—' }}</td>
+            <td style="font-weight: 700;">{{ u.full_name }}</td>
+            <td><code>{{ u.username }}</code></td>
+            <td>
+              {% if u.is_active %}
+              <span class="counter-pill counter-pill-available">Active</span>
+              {% else %}
+              <span class="counter-pill counter-pill-unavailable">Deactivated</span>
+              {% endif %}
+            </td>
+            <td style="text-align: right;">
+              <div class="flex-row" style="justify-content: flex-end; gap: 0.35rem;">
+                <button
+                  type="button"
+                  class="btn btn-outline btn-sm"
+                  data-id="{{ u.id }}"
+                  data-username="{{ u.username }}"
+                  data-fullname="{{ u.full_name }}"
+                  data-cid="{{ u.assigned_counter_id or '' }}"
+                  data-active="{{ '1' if u.is_active else '' }}"
+                  onclick="
+                    const b = this;
+                    document.getElementById('edit-staff-form').action = '/admin/supervisor/staff/' + b.dataset.id + '/update';
+                    document.getElementById('esf-username').value = b.dataset.username;
+                    document.getElementById('esf-fullname').value = b.dataset.fullname;
+                    document.getElementById('esf-counter').value = b.dataset.cid;
+                    document.getElementById('esf-active').value = b.dataset.active;
+                    document.getElementById('edit-staff-dialog').showModal();
+                  "
+                >Edit</button>
+
+                <form method="post" action="/admin/supervisor/staff/{{ u.id }}/toggle-active">
+                  <input type="hidden" name="return_tab" value="supervisor" />
+                  <button type="submit" class="btn btn-sm {% if u.is_active %}btn-outline{% else %}btn-green{% endif %}">
+                    {{ 'Deactivate' if u.is_active else 'Activate' }}
+                  </button>
+                </form>
+
+                <form method="post" action="/admin/supervisor/staff/{{ u.id }}/delete" onsubmit="return confirm('Remove staff account {{ u.username }}?')">
+                  <input type="hidden" name="return_tab" value="supervisor" />
+                  <button type="submit" class="btn btn-danger btn-sm">Remove</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="5" style="text-align: center; color: #64748b;">No Staff Counter accounts created yet.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </section>
+
+  <!-- 4. Collapsible Portal Visibility & Audit Logs -->
+  <details class="card">
+    <summary style="cursor: pointer; font-weight: 800; color: #761522; font-size: 0.95rem;">
+      🌐 Public Application Portal Service Visibility ({{ all_categories | selectattr('portal_visible') | list | length }} / {{ all_categories | length }} Live)
+    </summary>
+    <div style="overflow-x: auto; margin-top: 0.9rem;">
+      <table class="ledger-table">
+        <thead>
+          <tr>
+            <th>PESO Service</th>
+            <th>Assigned Counter(s)</th>
+            <th>Portal Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for cat in all_categories %}
+          <tr>
+            <td style="font-weight: 700;">{{ cat.name }}</td>
+            <td>
+              {% for ac in cat.assigned_counters %}
+              <span class="counter-pill counter-pill-{{ 'available' if ac.is_active_counter else 'unavailable' }}" style="margin-right: 0.25rem;">
+                Counter {{ ac.counter_number }} ({{ ac.display_status }})
+              </span>
+              {% else %}
+              <span style="color: #94a3b8; font-size: 0.8rem;">Unassigned</span>
+              {% endfor %}
+            </td>
+            <td>
+              {% if cat.portal_visible %}
+              <span class="status-badge status-COMPLETED">Visible on Portal</span>
+              {% elif not cat.is_active %}
+              <span class="status-badge status-CANCELLED">Service Disabled</span>
+              {% else %}
+              <span class="status-badge status-SKIPPED">Hidden (No Active Counter)</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+
+  <details class="card">
+    <summary style="cursor: pointer; font-weight: 800; color: #761522; font-size: 0.95rem;">
+      📜 Recent Supervisor &amp; Counter Audit Logs ({{ audit_logs[:12] | length }})
+    </summary>
+    <div style="overflow-x: auto; margin-top: 0.9rem;">
+      <table class="ledger-table">
+        <thead>
+          <tr>
+            <th>Timestamp</th>
+            <th>Actor</th>
+            <th>Action</th>
+            <th>Target</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for log in audit_logs[:12] %}
+          <tr>
+            <td style="font-size: 0.78rem; white-space: nowrap;">{{ log.created_at }}</td>
+            <td style="font-weight: 700;">{{ log.staff_name }}</td>
+            <td><code>{{ log.action }}</code></td>
+            <td style="font-weight: 700;">{{ log.target }}</td>
+            <td style="font-size: 0.82rem;">{{ log.details }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" style="text-align: center; color: #64748b;">No audit actions recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+</div>

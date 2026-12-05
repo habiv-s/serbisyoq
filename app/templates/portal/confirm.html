@@ -17,16 +17,16 @@
   </dialog>
 
   <section class="card">
-    <div class="flex-between" style="align-items: flex-start; border-bottom: 1px solid #f1f5f9; padding-bottom: 1rem;">
+    <div class="flex-between" style="align-items: flex-start; border-bottom: 1px solid #e2e8f0; padding-bottom: 1rem;">
       <div>
         <span style="font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #c49a28;">
-          Finalizing Information
+          Step 2 • Review &amp; Confirm
         </span>
         <h2 style="margin: 0.25rem 0 0; font-size: 1.35rem; color: #761522;">
-          Confirm Your Submission &amp; Required Documents
+          Confirm Your Application Details
         </h2>
-        <p style="margin: 0.2rem 0 0; font-size: 0.8rem; color: #64748b;">
-          Review your details below. If you lack any required document, click the (&times;) button to cancel safely.
+        <p style="margin: 0.2rem 0 0; font-size: 0.82rem; color: #64748b;">
+          Verify your selected service and required documents below before generating your queue ticket.
         </p>
       </div>
 
@@ -41,64 +41,61 @@
       </button>
     </div>
 
+    <!-- Selected Service Highlight -->
+    <div class="portal-section-box" style="margin-top: 1.2rem; background: #fdf6dc; border-color: #dfc98a;">
+      <div style="font-size: 0.74rem; font-weight: 800; text-transform: uppercase; color: #8b6f4e;">
+        {% if is_others %}Matched PESO Service{% else %}Selected Purpose of Visit{% endif %}
+      </div>
+      <div style="margin-top: 0.25rem; font-size: 1.15rem; font-weight: 800; color: #761522;">
+        {{ resolved_category.name }}
+      </div>
+      <div style="margin-top: 0.2rem; font-size: 0.8rem; color: #755a55;">
+        Estimated Processing Time: {{ resolved_category.processing_time_label }} • Automatic Counter Routing
+      </div>
+      {% if is_others and form_values.other_purpose_text %}
+      <div style="margin-top: 0.35rem; font-size: 0.8rem; font-style: italic; color: #475569;">
+        Submitted Inquiry: “{{ form_values.other_purpose_text }}”
+      </div>
+      {% endif %}
+    </div>
+
     <!-- Applicant Details Summary -->
-    <div class="card-muted" style="margin-top: 1.2rem;">
+    <div class="portal-section-box" style="margin-top: 1rem;">
+      <div class="portal-section-heading">Applicant Information</div>
       <div class="grid-2" style="font-size: 0.88rem;">
         <div>
-          <span style="font-size: 0.74rem; font-weight: 700; color: #94a3b8;">Name</span>
+          <span style="font-size: 0.74rem; font-weight: 700; color: #64748b;">Full Name</span>
           <div style="font-weight: 700;">{{ form_values.applicant_name }}</div>
         </div>
         <div>
-          <span style="font-size: 0.74rem; font-weight: 700; color: #94a3b8;">Date of Birth</span>
+          <span style="font-size: 0.74rem; font-weight: 700; color: #64748b;">Date of Birth</span>
           <div style="font-weight: 700;">{{ form_values.date_of_birth or 'Not specified' }}</div>
         </div>
         <div>
-          <span style="font-size: 0.74rem; font-weight: 700; color: #94a3b8;">Contact Number</span>
+          <span style="font-size: 0.74rem; font-weight: 700; color: #64748b;">Mobile Number</span>
           <div style="font-weight: 700;">{{ form_values.phone_number }}</div>
         </div>
         <div>
-          <span style="font-size: 0.74rem; font-weight: 700; color: #94a3b8;">Email Address</span>
+          <span style="font-size: 0.74rem; font-weight: 700; color: #64748b;">Email Address</span>
           <div style="font-weight: 700;">{{ form_values.email }}</div>
         </div>
         <div style="grid-column: 1 / -1;">
-          <span style="font-size: 0.74rem; font-weight: 700; color: #94a3b8;">Complete Address</span>
+          <span style="font-size: 0.74rem; font-weight: 700; color: #64748b;">Complete Address</span>
           <div style="font-weight: 700;">
             {{ form_values.address_line }}, {{ form_values.street }}, {{ form_values.barangay }}, {{ form_values.city }}
           </div>
-        </div>
-        <div style="grid-column: 1 / -1;">
-          <span style="font-size: 0.74rem; font-weight: 700; color: #94a3b8;">
-            {% if is_others %}Auto-Categorized Ticket Category{% else %}Purpose of Visit{% endif %}
-          </span>
-          <div style="font-weight: 800; color: #761522;">
-            [{{ resolved_category.code }}] {{ resolved_category.name }}
-            <span style="font-weight: 500; color: #64748b; font-size: 0.8rem;">
-              ({{ resolved_category.processing_time_label }})
-            </span>
-          </div>
-          {% if is_others and form_values.other_purpose_text %}
-          <div style="margin-top: 0.2rem; font-size: 0.8rem; font-style: italic; color: #475569;">
-            Others specified: “{{ form_values.other_purpose_text }}”
-          </div>
-          {% endif %}
         </div>
       </div>
     </div>
 
     <!-- Citizen's Charter Required Documents -->
-    <div class="card-cream" style="margin-top: 1.2rem; border-width: 2px;">
-      <div style="font-size: 0.82rem; font-weight: 800; color: #761522;">
-        📋 Citizen's Charter Documentary Requirements ({{ resolved_category.name }})
-      </div>
+    <div class="portal-section-box" style="margin-top: 1rem;">
+      <div class="portal-section-heading">Citizen's Charter Documentary Requirements</div>
       <ul class="docs-list">
         {% for doc in resolved_category.required_docs %}
         <li>{{ doc }}</li>
         {% endfor %}
       </ul>
-    </div>
-
-    <div class="card-muted" style="margin-top: 1rem; font-size: 0.8rem; color: #475569;">
-      💬 <strong>SNS Text Alert</strong> &amp; 📧 <strong>Email Notification</strong> with your ticket number and required documents will be sent automatically upon confirmation.
     </div>
 
     <!-- Confirm & Generate Ticket Form -->
@@ -125,12 +122,12 @@
           <span class="x-label">Cancel</span>
         </button>
         <button type="button" class="btn btn-outline btn-sm" onclick="history.back()">
-          &larr; Edit Form
+          &larr; Edit Details
         </button>
       </div>
 
       <button type="submit" class="btn btn-green">
-        ✓ Confirm &amp; Generate Ticket
+        ✓ Confirm &amp; Get Queue Ticket
       </button>
     </form>
   </section>

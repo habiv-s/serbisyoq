@@ -2,11 +2,12 @@
 -- Office of the City Public Employment Service Manager (PESO) - Carmona, Cavite
 -- Citizen's Charter (2026): Clean descriptions, structured document checklists, and counter assignments
 
-INSERT OR IGNORE INTO counters (counter_number, label, default_category_code, assigned_categories, status) VALUES
-    (1, 'Counter 1 - Employer Accreditation & Job Fair', 'J', '["J","E"]', 'ONLINE'),
-    (2, 'Counter 2 - Local & Special Recruitment (LRA / SRA)', 'L', '["L","S"]', 'ONLINE'),
-    (3, 'Counter 3 - Jobseekers & Youth Programs', 'R', '["R","P","K","O"]', 'ONLINE'),
-    (4, 'Counter 4 - Labor Relations & OFW Welfare', 'C', '["C","D"]', 'ONLINE');
+-- Counter slots 1..4 start unconfigured (0 active counters initially until Supervisor adds them)
+INSERT OR IGNORE INTO counters (counter_number, label, default_category_code, assigned_categories, status, is_configured, rr_sequence) VALUES
+    (1, 'Counter 1', NULL, '[]', 'OFFLINE', 0, 0),
+    (2, 'Counter 2', NULL, '[]', 'OFFLINE', 0, 0),
+    (3, 'Counter 3', NULL, '[]', 'OFFLINE', 0, 0),
+    (4, 'Counter 4', NULL, '[]', 'OFFLINE', 0, 0);
 
 INSERT OR IGNORE INTO service_categories
     (code, name, description, processing_minutes, processing_time_label, required_docs, assigned_counter_id, show_on_monitor, is_active, sort_order)
@@ -192,5 +193,5 @@ VALUES (
 INSERT OR IGNORE INTO system_preferences
     (id, appearance, timezone, date_format, sound_enabled, default_admin_page, updated_at)
 VALUES (
-    1, 'light', 'Asia/Manila', 'YYYY-MM-DD', 1, 'queue', datetime('now', 'localtime')
+    1, 'light', 'Asia/Manila', 'YYYY-MM-DD', 1, 'supervisor', datetime('now', 'localtime')
 );

@@ -69,6 +69,12 @@ hub = RealtimeHub()
 
 def notify_queue_changed() -> None:
     hub.publish(ROOM_QUEUE, {"type": "refresh"})
+    hub.publish(ROOM_MONITOR, {"type": "counter_sync"})
+
+
+def notify_counters_changed() -> None:
+    hub.publish(ROOM_MONITOR, {"type": "counter_sync"})
+    hub.publish(ROOM_QUEUE, {"type": "counter_sync"})
 
 
 def notify_ticket_called(

@@ -56,8 +56,8 @@ def update_system_preferences(
     df_val = date_format if date_format in {"YYYY-MM-DD", "MM/DD/YYYY", "DD/MM/YYYY"} else "YYYY-MM-DD"
     page_val = (
         default_admin_page
-        if default_admin_page in {"queue", "analytics", "display", "services", "general"}
-        else "queue"
+        if default_admin_page in {"supervisor", "assignments", "queue", "analytics", "display", "services", "general"}
+        else "supervisor"
     )
     with get_conn() as conn:
         conn.execute(

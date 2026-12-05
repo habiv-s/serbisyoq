@@ -13,6 +13,7 @@
   data-chime-style="{{ settings.chime_style or 'chime' }}"
   data-voice-enabled="{{ '1' if settings.voice_enabled else '0' }}"
   data-default-banner="{{ settings.announcement_text }}"
+  data-preview="{{ '1' if is_preview else '0' }}"
 >
   <!-- Top Maroon Bar with Forest Green Bottom Border -->
   <header class="monitor-header">
@@ -53,7 +54,7 @@
     </div>
   </header>
 
-  <!-- Main Media Stage (Cascading / Fading Images & Video Playback) + Adjustable Queue Panels -->
+  <!-- Original Clean TV Layout: Full-Width Media Stage on Top + Counter Queue Cards Row at Bottom -->
   <div class="monitor-body">
     <section
       class="monitor-stage"
@@ -88,7 +89,7 @@
         <div class="monitor-slide active" style="flex-direction: column; padding: 2rem;">
           <p class="monitor-placeholder-title">Videos | Images {{ 'fading' if settings.transition_effect == 'fade' else 'cascading' }}</p>
           <p class="monitor-placeholder-sub">
-            City PESO Carmona, Cavite — Private TV Display ({{ panel_count }} Active Queue Panel{{ 's' if panel_count != 1 else '' }})
+            City PESO Carmona, Cavite — Private TV Display
           </p>
         </div>
         <div class="monitor-slide" style="flex-direction: column; padding: 2rem;">
@@ -106,31 +107,46 @@
 
     <section
       id="monitor-cards-grid"
-      class="monitor-cards-row"
-      style="grid-template-columns: repeat({{ cols }}, minmax(0, 1fr));"
+      class="monitor-cards-row layout-count-{{ cols }}"
+      style="grid-template-columns: repeat({{ [cols, 1] | max }}, minmax(0, 1fr));"
     >
-      {% for card in cards %}
-        {% set is_maroon = (loop.index0 % 2 == 0) %}
-        <div class="monitor-qcard" data-qcard-code="{{ card.code }}">
-          <div class="monitor-qcard-cap {% if is_maroon %}cap-maroon{% else %}cap-green{% endif %}"></div>
-          <div class="monitor-qcard-now {% if is_maroon %}text-maroon-tv{% else %}text-green-tv{% endif %}" data-qcard-now>
-            {% if card.current_ticket %}
-              {{ card.current_ticket.queue_number | qnum }}
-            {% else %}
-              {{ card.code }} ---
-            {% endif %}
+      {% if counter_panels %}
+        {% for cp in counter_panels %}
+          {% set is_maroon = (loop.index0 % 2 == 0) %}
+          <div
+            class="monitor-qcard tv-qcard-{{ cp.status_key }}"
+            data-counter-id="{{ cp.id }}"
+            data-counter-number="{{ cp.counter_number }}"
+          >
+            <div class="monitor-qcard-cap {% if cp.status_key == 'unavailable' %}cap-gray{% elif is_maroon %}cap-maroon{% else %}cap-green{% endif %}"></div>
+
+            <!-- Counter Number + Status Indicator Only (No Services Listed on Live TV) -->
+            <div class="monitor-qcard-top">
+              <div class="monitor-qcard-top-row">
+                <span class="monitor-qcard-counter">Counter {{ cp.counter_number }}</span>
+                <span class="tv-status-dot tv-dot-{{ cp.status_key }}" data-tv-status>{{ cp.display_status }}</span>
+              </div>
+            </div>
+
+            <!-- Center Ticket Number -->
+            <div
+              class="monitor-qcard-now {% if cp.status_key == 'unavailable' %}text-muted-tv{% elif is_maroon %}text-maroon-tv{% else %}text-green-tv{% endif %}"
+              data-qcard-now
+            >
+              {{ cp.current_display }}
+            </div>
+
+            <div class="monitor-qcard-divider"></div>
+            <div class="monitor-qcard-next" data-qcard-next>
+              Up next: {{ cp.up_next_display }}
+            </div>
           </div>
-          <div class="monitor-qcard-divider"></div>
-          <div class="monitor-qcard-next" data-qcard-next>
-            Up next:
-            {% if card.up_next_ticket %}
-              {{ card.up_next_ticket.queue_number | qnum }}
-            {% else %}
-              ---
-            {% endif %}
-          </div>
+        {% endfor %}
+      {% else %}
+        <div class="monitor-empty-strip">
+          Counters are currently closed — waiting for Supervisor to open a counter.
         </div>
-      {% endfor %}
+      {% endif %}
     </section>
   </div>
 </div>

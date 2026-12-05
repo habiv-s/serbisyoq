@@ -1,8 +1,9 @@
-"""Queue orchestration engine backed by SQLite + Python DSA + Core Business Rules."""
+"""Queue orchestration engine backed by SQLite + Python DSA + Supervisor/Counter Business Rules."""
 
 from __future__ import annotations
 
 import json
+import sqlite3
 import string
 import uuid
 from datetime import datetime
@@ -44,10 +45,11 @@ def _parse_category(row_dict: dict[str, Any]) -> dict[str, Any]:
 
 def _parse_counter(row_dict: dict[str, Any]) -> dict[str, Any]:
     out = dict(row_dict)
-    codes = [str(x).upper() for x in _parse_json_list(out.get("assigned_categories"))]
-    if not codes and out.get("default_category_code"):
-        codes = [str(out["default_category_code"]).upper()]
+    raw_assigned = out.get("assigned_categories")
+    codes = [str(x).upper() for x in _parse_json_list(raw_assigned)]
     out["assigned_categories"] = codes
+    out["is_configured"] = bool(out.get("is_configured", 1))
+    out["rr_sequence"] = int(out.get("rr_sequence") or 0)
     return out
 
 
@@ -72,6 +74,111 @@ def _media_within_schedule(item: dict, today: str) -> bool:
     return True
 
 
+def _pick_fair_counter_in_tx(
+    conn: sqlite3.Connection,
+    category_code: str,
+    today: str,
+) -> dict[str, Any] | None:
+    """
+    Select an active, configured counter assigned to `category_code` using
+    Least-Loaded assignment with Round-Robin tie-breaking (`rr_sequence`).
+    """
+    upper_code = category_code.strip().upper()
+    crows = conn.execute(
+        """SELECT c.*,
+                  su.id AS staff_id,
+                  su.is_active AS staff_is_active
+           FROM counters c
+           LEFT JOIN staff_users su
+             ON su.assigned_counter_id = c.id AND su.role = 'STAFF'
+           WHERE c.is_configured = 1 AND c.status = 'ONLINE'
+           ORDER BY c.counter_number ASC"""
+    ).fetchall()
+
+    eligible: list[dict[str, Any]] = []
+    for r in crows:
+        c = _parse_counter(dict(r))
+        if c.get("staff_id") is not None and not bool(c.get("staff_is_active")):
+            continue
+        if upper_code in c["assigned_categories"]:
+            load_row = conn.execute(
+                """SELECT COUNT(*) AS cnt
+                   FROM queue_tickets
+                   WHERE counter_id = ?
+                     AND queue_date = ?
+                     AND status IN ('WAITING', 'CALLED', 'SERVING')""",
+                (c["id"], today),
+            ).fetchone()
+            c["active_load"] = int(load_row["cnt"]) if load_row else 0
+            eligible.append(c)
+
+    if not eligible:
+        return None
+
+    eligible.sort(key=lambda item: (item["active_load"], item["rr_sequence"], item["counter_number"]))
+    chosen = eligible[0]
+
+    max_rr_row = conn.execute("SELECT COALESCE(MAX(rr_sequence), 0) AS m FROM counters").fetchone()
+    next_rr = int(max_rr_row["m"]) + 1
+    conn.execute("UPDATE counters SET rr_sequence = ? WHERE id = ?", (next_rr, chosen["id"]))
+    chosen["rr_sequence"] = next_rr
+    return chosen
+
+
+def _rebalance_waiting_tickets_in_tx(conn: sqlite3.Connection, today: str) -> int:
+    """
+    Ensure WAITING tickets are never lost when counter status or service assignments change.
+    If a WAITING ticket's counter became inactive/unconfigured or no longer handles its service,
+    re-route it to an eligible active counter (if one exists); otherwise preserve it safely.
+    """
+    crows = conn.execute(
+        """SELECT c.*,
+                  su.id AS staff_id,
+                  su.is_active AS staff_is_active
+           FROM counters c
+           LEFT JOIN staff_users su
+             ON su.assigned_counter_id = c.id AND su.role = 'STAFF'"""
+    ).fetchall()
+    counter_by_id: dict[int, dict[str, Any]] = {}
+    for r in crows:
+        c = _parse_counter(dict(r))
+        c["is_operational"] = bool(
+            c["is_configured"]
+            and c["status"] == "ONLINE"
+            and (c.get("staff_id") is None or bool(c.get("staff_is_active")))
+        )
+        counter_by_id[c["id"]] = c
+
+    waiting_rows = conn.execute(
+        """SELECT qt.id, qt.counter_id, sc.code AS category_code
+           FROM queue_tickets qt
+           JOIN service_categories sc ON sc.id = qt.category_id
+           WHERE qt.queue_date = ? AND qt.status = 'WAITING'
+           ORDER BY qt.created_at ASC, qt.rowid ASC""",
+        (today,),
+    ).fetchall()
+
+    rerouted = 0
+    for w in waiting_rows:
+        cid = w["counter_id"]
+        code = str(w["category_code"]).upper()
+        cur_counter = counter_by_id.get(cid) if cid else None
+        needs_reroute = (
+            cur_counter is None
+            or not cur_counter["is_operational"]
+            or code not in cur_counter["assigned_categories"]
+        )
+        if needs_reroute:
+            replacement = _pick_fair_counter_in_tx(conn, code, today)
+            if replacement is not None and replacement["id"] != cid:
+                conn.execute(
+                    "UPDATE queue_tickets SET counter_id = ? WHERE id = ?",
+                    (replacement["id"], w["id"]),
+                )
+                rerouted += 1
+    return rerouted
+
+
 class QueueEngine:
     def __init__(self) -> None:
         self.ticket_map: dict[str, dict] = {}
@@ -79,7 +186,7 @@ class QueueEngine:
         self.undo_stack = UndoStack(max_size=50)
         self.ticket_trie = TicketTrie()
         self.service_flow_graph = ServiceFlowGraph()
-        self.counter_slots = CounterSlotArray(capacity=12)
+        self.counter_slots = CounterSlotArray(capacity=4)
         self.active_tickets_list = TicketList()
 
     def _build_flow_graph(self, categories: list[dict]) -> None:
@@ -117,7 +224,7 @@ class QueueEngine:
         self.ticket_map.clear()
         self.category_queues.clear()
         self.ticket_trie = TicketTrie()
-        self.counter_slots = CounterSlotArray(capacity=12)
+        self.counter_slots = CounterSlotArray(capacity=4)
         self.active_tickets_list = TicketList()
 
         categories = [_parse_category(dict(r)) for r in cat_rows]
@@ -169,19 +276,125 @@ class QueueEngine:
                     return cand
         return "X1"
 
+    def list_counters_detailed(self) -> list[dict]:
+        """
+        Return all counters (max 4) enriched with:
+          - assigned staff member & live session state
+          - assigned service category objects
+          - current ticket being served & waiting queue for that counter
+          - 3-state status: 'Available' (Green), 'Serving' (Yellow), or 'Unavailable' (Red/Gray)
+        """
+        today = today_str()
+        with get_conn() as conn:
+            crows = conn.execute(
+                """SELECT c.*,
+                          su.id AS staff_id,
+                          su.username AS staff_username,
+                          su.full_name AS staff_full_name,
+                          su.is_active AS staff_is_active,
+                          (SELECT COUNT(*) FROM staff_sessions ss
+                           WHERE ss.staff_id = su.id AND ss.is_revoked = 0) AS active_session_count
+                   FROM counters c
+                   LEFT JOIN staff_users su
+                     ON su.assigned_counter_id = c.id AND su.role = 'STAFF'
+                   ORDER BY c.counter_number ASC"""
+            ).fetchall()
+            cat_rows = conn.execute(
+                "SELECT * FROM service_categories ORDER BY sort_order ASC, id ASC"
+            ).fetchall()
+            ticket_rows = conn.execute(
+                """SELECT qt.*, sc.code AS category_code, sc.name AS category_name
+                   FROM queue_tickets qt
+                   JOIN service_categories sc ON sc.id = qt.category_id
+                   WHERE qt.queue_date = ?
+                   ORDER BY qt.created_at ASC, qt.rowid ASC""",
+                (today,),
+            ).fetchall()
+
+        cat_by_code = {r["code"].upper(): _parse_category(dict(r)) for r in cat_rows}
+        tickets = rows_to_dicts(ticket_rows)
+
+        enriched: list[dict] = []
+        for crow in crows:
+            c = _parse_counter(dict(crow))
+            has_staff = c.get("staff_id") is not None
+            staff_active = bool(c.get("staff_is_active")) if has_staff else True
+            c["staff_is_active"] = bool(c.get("staff_is_active")) if has_staff else False
+            c["staff_logged_in"] = bool(int(c.get("active_session_count") or 0) > 0) and c["staff_is_active"]
+
+            is_operational = bool(c["is_configured"] and c["status"] == "ONLINE" and staff_active)
+            c["is_active_counter"] = is_operational
+
+            # Assigned service details (active services)
+            svc_objs = []
+            for code in c["assigned_categories"]:
+                cat = cat_by_code.get(code)
+                if cat and cat["is_active"]:
+                    svc_objs.append(
+                        {
+                            "code": cat["code"],
+                            "name": cat["name"],
+                            "processing_time_label": cat["processing_time_label"],
+                        }
+                    )
+            c["assigned_services"] = svc_objs
+
+            # Tickets currently handled by or waiting at this counter
+            serving_here = [
+                t
+                for t in tickets
+                if t["counter_id"] == c["id"] and t["status"] in {"CALLED", "SERVING"}
+            ]
+            # Sort serving_here by called_at DESC if multiple
+            serving_here.sort(key=lambda t: str(t.get("called_at") or ""))
+            current_ticket = serving_here[-1] if serving_here else None
+
+            waiting_here = [
+                t
+                for t in tickets
+                if t["status"] == "WAITING"
+                and (
+                    t["counter_id"] == c["id"]
+                    or (t["counter_id"] is None and t["category_code"] in c["assigned_categories"])
+                )
+            ]
+            completed_here = sum(
+                1 for t in tickets if t["counter_id"] == c["id"] and t["status"] == "COMPLETED"
+            )
+
+            if not is_operational:
+                display_status = "Unavailable"
+                status_key = "unavailable"
+            elif current_ticket is not None:
+                display_status = "Serving"
+                status_key = "serving"
+            else:
+                display_status = "Available"
+                status_key = "available"
+
+            c["display_status"] = display_status
+            c["status_key"] = status_key
+            c["current_ticket"] = current_ticket
+            c["up_next_ticket"] = waiting_here[0] if waiting_here else None
+            c["waiting_count"] = len(waiting_here)
+            c["completed_today_count"] = completed_here
+            enriched.append(c)
+
+        return enriched
+
     def get_online_covered_codes(self) -> set[str]:
-        """Return service category codes covered by at least one ONLINE counter."""
+        """Return active service category codes covered by at least one active counter."""
         covered: set[str] = set()
-        for c in self.list_counters():
-            if c["status"] == "ONLINE":
-                covered.update(c["assigned_categories"])
+        for c in self.list_counters_detailed():
+            if c["is_active_counter"]:
+                for svc in c["assigned_services"]:
+                    covered.add(svc["code"])
         return covered
 
     def list_portal_available_categories(self) -> list[dict]:
         """
-        Core Business Rule #1 (Dynamic Availability):
-        Display services on public portal ONLY when the category is active AND
-        at least one ONLINE counter is assigned to that category.
+        Public Application Portal Integration:
+        Only display services that are active AND have at least one active counter assigned.
         """
         active_cats = self.list_active_categories()
         covered = self.get_online_covered_codes()
@@ -198,7 +411,27 @@ class QueueEngine:
         return cats
 
     def list_all_categories(self) -> list[dict]:
-        covered = self.get_online_covered_codes()
+        detailed_counters = self.list_counters_detailed()
+        covered = {
+            svc["code"]
+            for c in detailed_counters
+            if c["is_active_counter"]
+            for svc in c["assigned_services"]
+        }
+        counters_by_code: dict[str, list[dict]] = {}
+        for c in detailed_counters:
+            if c["is_configured"]:
+                for code in c["assigned_categories"]:
+                    counters_by_code.setdefault(code, []).append(
+                        {
+                            "id": c["id"],
+                            "counter_number": c["counter_number"],
+                            "label": c["label"],
+                            "display_status": c["display_status"],
+                            "is_active_counter": c["is_active_counter"],
+                        }
+                    )
+
         with get_conn() as conn:
             rows = conn.execute(
                 """SELECT sc.*,
@@ -211,41 +444,243 @@ class QueueEngine:
             cat = _parse_category(dict(r))
             cat["has_active_counter"] = cat["code"] in covered
             cat["portal_visible"] = bool(cat["is_active"] and cat["has_active_counter"])
+            cat["assigned_counters"] = counters_by_code.get(cat["code"], [])
             out.append(cat)
         return out
 
     def list_counters(self) -> list[dict]:
+        return self.list_counters_detailed()
+
+    def add_next_counter(self, assigned_codes: list[str] | None = None) -> dict:
+        """Configure and activate the next unconfigured counter slot (Counter 1..4)."""
         with get_conn() as conn:
-            rows = conn.execute("SELECT * FROM counters ORDER BY counter_number ASC").fetchall()
-        return [_parse_counter(dict(r)) for r in rows]
+            next_row = conn.execute(
+                "SELECT id, counter_number FROM counters WHERE is_configured = 0 ORDER BY counter_number ASC LIMIT 1"
+            ).fetchone()
+            if next_row is None:
+                raise ValueError("Maximum of 4 counters are already configured.")
+            staff_row = conn.execute(
+                "SELECT is_active FROM staff_users WHERE assigned_counter_id = ? AND role = 'STAFF'",
+                (next_row["id"],),
+            ).fetchone()
+            initial_status = (
+                "OFFLINE" if (staff_row is not None and not staff_row["is_active"]) else "ONLINE"
+            )
+
+        return self.update_counter(
+            int(next_row["id"]),
+            is_configured=True,
+            status=initial_status,
+            assigned_codes=assigned_codes if assigned_codes is not None else [],
+        )
+
+    def set_counter_status(self, counter_id: int, new_status: str) -> dict:
+        clean_status = new_status.upper()
+        if clean_status not in {"ONLINE", "PAUSED", "OFFLINE"}:
+            raise ValueError("Invalid counter status.")
+
+        today = today_str()
+        with get_conn() as conn:
+            with transaction(conn):
+                crow = conn.execute("SELECT * FROM counters WHERE id = ?", (counter_id,)).fetchone()
+                if crow is None:
+                    raise ValueError("Counter not found.")
+                if clean_status == "ONLINE":
+                    if not crow["is_configured"]:
+                        raise ValueError("Configure/enable this counter first before activating it.")
+                    staff_row = conn.execute(
+                        "SELECT is_active, username FROM staff_users WHERE assigned_counter_id = ? AND role = 'STAFF'",
+                        (counter_id,),
+                    ).fetchone()
+                    if staff_row is not None and not staff_row["is_active"]:
+                        raise ValueError(
+                            f"Cannot activate Counter {crow['counter_number']} while assigned staff '{staff_row['username']}' is deactivated."
+                        )
+
+                conn.execute(
+                    "UPDATE counters SET status = ? WHERE id = ?",
+                    (clean_status, counter_id),
+                )
+                _rebalance_waiting_tickets_in_tx(conn, today)
+
+        self.hydrate()
+        return next(c for c in self.list_counters_detailed() if c["id"] == counter_id)
 
     def update_counter(
         self,
         counter_id: int,
         *,
-        status: str,
-        assigned_codes: list[str],
+        status: str | None = None,
+        assigned_codes: list[str] | None = None,
         label: str | None = None,
+        is_configured: bool | None = None,
     ) -> dict:
-        clean_status = status if status in {"ONLINE", "PAUSED", "OFFLINE"} else "ONLINE"
-        clean_codes = sorted({c.strip().upper() for c in assigned_codes if c.strip()})
-        default_code = clean_codes[0] if clean_codes else None
-
+        today = today_str()
         with get_conn() as conn:
-            cur_row = conn.execute("SELECT * FROM counters WHERE id = ?", (counter_id,)).fetchone()
-            if cur_row is None:
-                raise ValueError("Counter not found")
-            next_label = (label or "").strip() or cur_row["label"]
-            conn.execute(
-                """UPDATE counters
-                   SET label = ?, status = ?, default_category_code = ?, assigned_categories = ?
-                   WHERE id = ?""",
-                (next_label, clean_status, default_code, json.dumps(clean_codes), counter_id),
-            )
-            updated = conn.execute("SELECT * FROM counters WHERE id = ?", (counter_id,)).fetchone()
+            with transaction(conn):
+                cur_row = conn.execute("SELECT * FROM counters WHERE id = ?", (counter_id,)).fetchone()
+                if cur_row is None:
+                    raise ValueError("Counter not found.")
+                cur = _parse_counter(dict(cur_row))
+
+                next_configured = cur["is_configured"] if is_configured is None else bool(is_configured)
+
+                if status is None:
+                    clean_status = cur["status"]
+                else:
+                    clean_status = status.upper() if status.upper() in {"ONLINE", "PAUSED", "OFFLINE"} else "ONLINE"
+
+                if not next_configured:
+                    clean_status = "OFFLINE"
+
+                if clean_status == "ONLINE":
+                    staff_row = conn.execute(
+                        "SELECT is_active, username FROM staff_users WHERE assigned_counter_id = ? AND role = 'STAFF'",
+                        (counter_id,),
+                    ).fetchone()
+                    if staff_row is not None and not staff_row["is_active"]:
+                        raise ValueError(
+                            f"Cannot set Counter {cur['counter_number']} ONLINE while assigned staff '{staff_row['username']}' is deactivated."
+                        )
+
+                if assigned_codes is None:
+                    clean_codes = cur["assigned_categories"]
+                else:
+                    valid_rows = conn.execute(
+                        "SELECT code, is_active FROM service_categories"
+                    ).fetchall()
+                    valid_map = {r["code"].upper(): bool(r["is_active"]) for r in valid_rows}
+                    deduped: list[str] = []
+                    seen: set[str] = set()
+                    for raw_code in assigned_codes:
+                        uc = raw_code.strip().upper()
+                        if not uc or uc in seen:
+                            continue
+                        if uc not in valid_map:
+                            raise ValueError(f"Unknown service category code '{uc}'.")
+                        if not valid_map[uc]:
+                            raise ValueError(
+                                f"Cannot assign inactive service category '[{uc}]'. Activate the category first."
+                            )
+                        seen.add(uc)
+                        deduped.append(uc)
+                    clean_codes = deduped
+
+                default_code = clean_codes[0] if clean_codes else None
+                next_label = (label or "").strip() or cur["label"]
+
+                conn.execute(
+                    """UPDATE counters
+                       SET label = ?,
+                           status = ?,
+                           is_configured = ?,
+                           default_category_code = ?,
+                           assigned_categories = ?
+                       WHERE id = ?""",
+                    (
+                        next_label,
+                        clean_status,
+                        1 if next_configured else 0,
+                        default_code,
+                        json.dumps(clean_codes),
+                        counter_id,
+                    ),
+                )
+                _rebalance_waiting_tickets_in_tx(conn, today)
 
         self.hydrate()
-        return _parse_counter(dict(updated))
+        return next(c for c in self.list_counters_detailed() if c["id"] == counter_id)
+
+    def transfer_service_category(
+        self,
+        service_code: str,
+        *,
+        from_counter_id: int,
+        to_counter_id: int,
+        keep_on_source: bool = False,
+    ) -> tuple[dict, dict]:
+        upper_code = service_code.strip().upper()
+        if from_counter_id == to_counter_id:
+            raise ValueError("Source counter and destination counter must be different.")
+
+        today = today_str()
+        with get_conn() as conn:
+            with transaction(conn):
+                cat_row = conn.execute(
+                    "SELECT code, name, is_active FROM service_categories WHERE code = ?",
+                    (upper_code,),
+                ).fetchone()
+                if cat_row is None or not cat_row["is_active"]:
+                    raise ValueError(f"Service category '{upper_code}' does not exist or is inactive.")
+
+                src_row = conn.execute("SELECT * FROM counters WHERE id = ?", (from_counter_id,)).fetchone()
+                dst_row = conn.execute("SELECT * FROM counters WHERE id = ?", (to_counter_id,)).fetchone()
+                if src_row is None or dst_row is None:
+                    raise ValueError("Invalid source or destination counter.")
+
+                src = _parse_counter(dict(src_row))
+                dst = _parse_counter(dict(dst_row))
+                if not dst["is_configured"]:
+                    raise ValueError(f"Destination Counter {dst['counter_number']} is not configured.")
+                if upper_code not in src["assigned_categories"]:
+                    raise ValueError(
+                        f"Service [{upper_code}] is not currently assigned to Counter {src['counter_number']}."
+                    )
+
+                new_src_codes = (
+                    list(src["assigned_categories"])
+                    if keep_on_source
+                    else [c for c in src["assigned_categories"] if c != upper_code]
+                )
+                new_dst_codes = list(dst["assigned_categories"])
+                if upper_code not in new_dst_codes:
+                    new_dst_codes.append(upper_code)
+
+                conn.execute(
+                    "UPDATE counters SET default_category_code = ?, assigned_categories = ? WHERE id = ?",
+                    (new_src_codes[0] if new_src_codes else None, json.dumps(new_src_codes), src["id"]),
+                )
+                conn.execute(
+                    "UPDATE counters SET default_category_code = ?, assigned_categories = ? WHERE id = ?",
+                    (new_dst_codes[0] if new_dst_codes else None, json.dumps(new_dst_codes), dst["id"]),
+                )
+
+                # If moved off source counter, re-route waiting tickets of this service from source to destination (if destination is active) or another active counter
+                if not keep_on_source:
+                    if dst["status"] == "ONLINE":
+                        staff_row = conn.execute(
+                            "SELECT is_active FROM staff_users WHERE assigned_counter_id = ? AND role = 'STAFF'",
+                            (dst["id"],),
+                        ).fetchone()
+                        dst_ok = staff_row is None or bool(staff_row["is_active"])
+                    else:
+                        dst_ok = False
+
+                    if dst_ok:
+                        conn.execute(
+                            """UPDATE queue_tickets
+                               SET counter_id = ?
+                               WHERE queue_date = ?
+                                 AND status = 'WAITING'
+                                 AND counter_id = ?
+                                 AND category_id = (SELECT id FROM service_categories WHERE code = ?)""",
+                            (dst["id"], today, src["id"], upper_code),
+                        )
+                    else:
+                        _rebalance_waiting_tickets_in_tx(conn, today)
+
+        self.hydrate()
+        detailed = {c["id"]: c for c in self.list_counters_detailed()}
+        return detailed[from_counter_id], detailed[to_counter_id]
+
+    def rebalance_waiting_tickets(self) -> int:
+        today = today_str()
+        with get_conn() as conn:
+            with transaction(conn):
+                moved = _rebalance_waiting_tickets_in_tx(conn, today)
+        if moved:
+            self.hydrate()
+        return moved
 
     def create_ticket(
         self,
@@ -269,12 +704,6 @@ class QueueEngine:
         ticket_id = str(uuid.uuid4())
         upper_code = category_code.strip().upper()
 
-        covered = self.get_online_covered_codes()
-        if upper_code not in covered:
-            raise ValueError(
-                f"Service '{upper_code}' currently has no active counter assigned. Please choose an available service."
-            )
-
         with get_conn() as conn:
             with transaction(conn):
                 cat_row = conn.execute(
@@ -285,6 +714,12 @@ class QueueEngine:
                     raise ValueError(f"Unknown or inactive service category: {category_code}")
                 category = _parse_category(dict(cat_row))
 
+                chosen_counter = _pick_fair_counter_in_tx(conn, upper_code, today)
+                if chosen_counter is None:
+                    raise ValueError(
+                        f"Service '{upper_code}' currently has no active counter assigned. Please choose an available service."
+                    )
+
                 cnt_row = conn.execute(
                     "SELECT COUNT(*) AS cnt FROM queue_tickets WHERE category_id = ? AND queue_date = ?",
                     (category["id"], today),
@@ -294,15 +729,16 @@ class QueueEngine:
 
                 conn.execute(
                     """INSERT INTO queue_tickets
-                           (id, queue_number, queue_date, category_id, applicant_name, date_of_birth,
-                            phone_number, email, address_line, street, barangay, city,
+                           (id, queue_number, queue_date, category_id, counter_id, applicant_name,
+                            date_of_birth, phone_number, email, address_line, street, barangay, city,
                             purpose_notes, status, created_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'WAITING', ?)""",
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'WAITING', ?)""",
                     (
                         ticket_id,
                         queue_number,
                         today,
                         category["id"],
+                        chosen_counter["id"],
                         applicant_name.strip(),
                         (date_of_birth or "").strip() or None,
                         normalized_phone,
@@ -317,16 +753,16 @@ class QueueEngine:
                 )
                 inserted = conn.execute(
                     """SELECT qt.*, sc.code AS category_code, sc.name AS category_name,
-                              sc.processing_minutes, sc.processing_time_label, sc.required_docs
+                              sc.processing_minutes, sc.processing_time_label, sc.required_docs,
+                              c.counter_number, c.label AS counter_label
                        FROM queue_tickets qt
                        JOIN service_categories sc ON sc.id = qt.category_id
+                       LEFT JOIN counters c ON c.id = qt.counter_id
                        WHERE qt.id = ?""",
                     (ticket_id,),
                 ).fetchone()
 
         ticket = _parse_category(dict(inserted))
-        ticket["counter_number"] = None
-        ticket["counter_label"] = None
         self._index_ticket(ticket)
         return ticket, category
 
@@ -342,6 +778,8 @@ class QueueEngine:
                 if counter_row is None:
                     raise ValueError("Counter not found")
                 counter = _parse_counter(dict(counter_row))
+                if not counter["is_configured"]:
+                    raise ValueError(f"Counter {counter['counter_number']} is not configured.")
                 if counter["status"] != "ONLINE":
                     raise ValueError(f"{counter['label']} is currently {counter['status']}. Activate it first.")
 
@@ -355,42 +793,49 @@ class QueueEngine:
                     proc_secs = _seconds_between(prev_t["called_at"], now)
                     conn.execute(
                         """UPDATE queue_tickets
-                           SET status = 'COMPLETED', completed_at = ?, processing_seconds = ?, served_by_staff_id = COALESCE(served_by_staff_id, ?)
+                           SET status = 'COMPLETED',
+                               completed_at = ?,
+                               processing_seconds = ?,
+                               served_by_staff_id = COALESCE(served_by_staff_id, ?)
                            WHERE id = ?""",
                         (now, proc_secs, staff_id, prev_t["id"]),
                     )
 
+                # Priority 1: Oldest WAITING ticket explicitly routed to this counter
+                next_row = conn.execute(
+                    """SELECT qt.*, sc.code AS category_code, sc.name AS category_name,
+                              sc.processing_minutes, sc.processing_time_label, sc.required_docs
+                       FROM queue_tickets qt
+                       JOIN service_categories sc ON sc.id = qt.category_id
+                       WHERE qt.queue_date = ?
+                         AND qt.status = 'WAITING'
+                         AND qt.counter_id = ?
+                       ORDER BY qt.created_at ASC, qt.rowid ASC
+                       LIMIT 1""",
+                    (today, counter["id"]),
+                ).fetchone()
+
+                # Priority 2: Any unassigned or offline-counter WAITING ticket in this counter's assigned services
                 assigned = counter["assigned_categories"]
-                if assigned:
+                if next_row is None and assigned:
                     placeholders = ",".join("?" for _ in assigned)
                     next_row = conn.execute(
                         f"""SELECT qt.*, sc.code AS category_code, sc.name AS category_name,
                                    sc.processing_minutes, sc.processing_time_label, sc.required_docs
                             FROM queue_tickets qt
                             JOIN service_categories sc ON sc.id = qt.category_id
-                            WHERE qt.queue_date = ? AND qt.status = 'WAITING'
+                            LEFT JOIN counters oc ON oc.id = qt.counter_id
+                            WHERE qt.queue_date = ?
+                              AND qt.status = 'WAITING'
                               AND sc.code IN ({placeholders})
+                              AND (qt.counter_id IS NULL OR oc.status != 'ONLINE' OR oc.is_configured = 0)
                             ORDER BY qt.created_at ASC, qt.rowid ASC
                             LIMIT 1""",
                         [today, *assigned],
                     ).fetchone()
-                else:
-                    next_row = None
-
-                # Fallback to oldest waiting ticket across any category if none waiting in assigned
-                if next_row is None:
-                    next_row = conn.execute(
-                        """SELECT qt.*, sc.code AS category_code, sc.name AS category_name,
-                                  sc.processing_minutes, sc.processing_time_label, sc.required_docs
-                           FROM queue_tickets qt
-                           JOIN service_categories sc ON sc.id = qt.category_id
-                           WHERE qt.queue_date = ? AND qt.status = 'WAITING'
-                           ORDER BY qt.created_at ASC, qt.rowid ASC
-                           LIMIT 1""",
-                        (today,),
-                    ).fetchone()
 
                 if next_row is None:
+                    self.hydrate()
                     return None
 
                 target = _parse_category(dict(next_row))
@@ -418,7 +863,7 @@ class QueueEngine:
                 "type": "CALL_NEXT",
                 "queue_number": updated_ticket["queue_number"],
                 "previous_status": "WAITING",
-                "previous_counter_id": None,
+                "previous_counter_id": target.get("counter_id"),
                 "staff_id": staff_id,
                 "timestamp": now,
             }
@@ -464,7 +909,9 @@ class QueueEngine:
                     raise ValueError(f"Records for {prev['queue_date'][:4]} are archived as read-only.")
 
                 target_counter_id = counter_id if counter_id is not None else prev["counter_id"]
-                called_at = prev["called_at"] or (now if new_status in {"CALLED", "COMPLETED"} else None)
+                called_at = prev["called_at"] or (
+                    now if new_status in {"CALLED", "SERVING", "COMPLETED"} else None
+                )
                 completed_at = now if new_status == "COMPLETED" else prev["completed_at"]
                 proc_secs = (
                     _seconds_between(called_at, now)
@@ -637,6 +1084,8 @@ class QueueEngine:
         query: str = "",
         category_code: str = "ALL",
         status_filter: str = "ACTIVE",
+        *,
+        counter_id_filter: int | None = None,
     ) -> list[dict]:
         today = today_str()
         with get_conn() as conn:
@@ -657,8 +1106,24 @@ class QueueEngine:
                      qt.created_at ASC, qt.rowid ASC""",
                 (today,),
             ).fetchall()
+            counter_codes: set[str] = set()
+            if counter_id_filter is not None:
+                crow = conn.execute(
+                    "SELECT assigned_categories FROM counters WHERE id = ?",
+                    (counter_id_filter,),
+                ).fetchone()
+                if crow is not None:
+                    counter_codes = {str(x).upper() for x in _parse_json_list(crow["assigned_categories"])}
 
         all_today = rows_to_dicts(rows)
+        if counter_id_filter is not None:
+            all_today = [
+                t
+                for t in all_today
+                if t["counter_id"] == counter_id_filter
+                or (t["counter_id"] is None and t["category_code"] in counter_codes)
+            ]
+
         q = query.strip()
         if q:
             keys = set(self.ticket_trie.search_prefix(q, limit=100))
@@ -686,7 +1151,7 @@ class QueueEngine:
 
     def publish_monitor_draft(self, published_by: str) -> None:
         """
-        Core Business Rule #3 (Draft Isolation):
+        Draft Isolation:
         Copy draft announcement, timing, and active draft playlist into the published snapshot.
         """
         now = now_str()
@@ -719,6 +1184,9 @@ class QueueEngine:
 
     def get_monitor_snapshot(self, *, preview_draft: bool = False) -> dict:
         today = today_str()
+        counters = self.list_counters_detailed()
+        configured_counters = [c for c in counters if c["is_configured"]]
+
         with get_conn() as conn:
             cat_rows = conn.execute(
                 """SELECT id, code, name, processing_minutes, processing_time_label,
@@ -726,9 +1194,6 @@ class QueueEngine:
                    FROM service_categories
                    WHERE is_active = 1
                    ORDER BY sort_order ASC, id ASC"""
-            ).fetchall()
-            counter_rows = conn.execute(
-                "SELECT * FROM counters ORDER BY counter_number ASC"
             ).fetchall()
             ticket_rows = conn.execute(
                 """SELECT qt.*, sc.code AS category_code, sc.name AS category_name,
@@ -751,7 +1216,6 @@ class QueueEngine:
             ).fetchall()
 
         categories = [_parse_category(dict(r)) for r in cat_rows]
-        counters = [_parse_counter(dict(r)) for r in counter_rows]
         tickets = rows_to_dicts(ticket_rows)
         now_serving = [t for t in tickets if t["status"] in {"CALLED", "SERVING"}]
         waiting = [t for t in tickets if t["status"] == "WAITING"]
@@ -778,7 +1242,7 @@ class QueueEngine:
                 "announcement_text": sdict.get("draft_announcement") or "Welcome to City PESO Carmona!",
                 "slide_duration_seconds": int(sdict.get("draft_slide_seconds") or 8),
                 "transition_effect": sdict.get("draft_transition_effect") or "cascade",
-                "visible_panel_count": max(1, min(8, int(sdict.get("draft_panel_count") or 4))),
+                "visible_panel_count": max(1, min(4, int(sdict.get("draft_panel_count") or 4))),
                 "voice_enabled": bool(sdict.get("draft_voice_enabled", 1)),
                 "chime_style": sdict.get("draft_chime_style") or "chime",
             }
@@ -788,7 +1252,7 @@ class QueueEngine:
                 "announcement_text": sdict.get("announcement_text") or "Welcome to City PESO Carmona!",
                 "slide_duration_seconds": int(sdict.get("slide_duration_seconds") or 8),
                 "transition_effect": sdict.get("transition_effect") or "cascade",
-                "visible_panel_count": max(1, min(8, int(sdict.get("visible_panel_count") or 4))),
+                "visible_panel_count": max(1, min(4, int(sdict.get("visible_panel_count") or 4))),
                 "voice_enabled": bool(sdict.get("voice_enabled", 1)),
                 "chime_style": sdict.get("chime_style") or "chime",
             }
@@ -797,6 +1261,7 @@ class QueueEngine:
 
         return {
             "counters": counters,
+            "configured_counters": configured_counters,
             "categories": categories,
             "category_cards": category_cards,
             "now_serving": now_serving,

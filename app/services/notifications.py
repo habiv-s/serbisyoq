@@ -199,7 +199,7 @@ class NotificationService:
             f"Good day {ticket['applicant_name']},\n\n"
             f"Thank you for registering with SerbisyoQ (City PESO Carmona, Cavite).\n\n"
             f"Ticket Number: {formatted_num}\n"
-            f"Purpose / Category: [{category.get('code', '')}] {service_name}\n"
+            f"Purpose / Service: {service_name}\n"
             f"{purpose_line}"
             f"Estimated Processing Time: {proc_label}\n\n"
             f"CITIZEN'S CHARTER DOCUMENTARY REQUIREMENTS:\n{docs_bulleted}\n\n"

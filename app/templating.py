@@ -26,7 +26,16 @@ def parse_doc_entry(raw: str) -> dict[str, str]:
     return {"kind": "item", "title": text, "office": ""}
 
 
+def static_ver(rel_path: str) -> int:
+    target = APP_DIR / "static" / rel_path
+    try:
+        return int(target.stat().st_mtime_ns // 1_000_000)
+    except OSError:
+        return 1
+
+
 templates = Jinja2Templates(directory=str(APP_DIR / "templates"))
 templates.env.filters["qnum"] = display_queue_number
 templates.env.filters["ftime"] = format_time
 templates.env.filters["parse_doc"] = parse_doc_entry
+templates.env.globals["static_ver"] = static_ver

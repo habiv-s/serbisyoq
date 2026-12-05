@@ -1,16 +1,27 @@
 /**
  * Browser helper for SerbisyoQ:
  *  - Live Date & Time clock
- *  - Full-Screen Mode toggle for Private TV Display (/monitor)
+ *  - Full-Screen Mode toggle for TV Display (/monitor)
  *  - Cascading / Fading image & video slideshow
  *  - Alert Chime (Two-Tone Bell / Three-Note Airport Chime) + Web Speech Voice Announcements
- *  - Seamless in-place DOM queue updates on /monitor (preserves video playback & voice TTS)
+ *  - Seamless in-place WebSocket synchronization for:
+ *      1) Dynamic 1..4 Counter TV Monitor (/monitor) without page reload
+ *      2) Supervisor Real-Time Counter Monitoring (?tab=supervisor)
+ *      3) Counter Staff Queue & Applicant Portal turn pop-ups
  */
 (function () {
   const soundAllowed = document.body.dataset.soundEnabled !== "0";
   const monitorShell = document.querySelector(".monitor-shell");
   const chimeStyle = (monitorShell && monitorShell.dataset.chimeStyle) || "chime";
   const voiceEnabled = !monitorShell || monitorShell.dataset.voiceEnabled !== "0";
+
+  function escapeHtml(raw) {
+    return String(raw == null ? "" : raw)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
 
   function playChime(vibrate, overrideStyle) {
     const style = overrideStyle || chimeStyle;
@@ -194,31 +205,71 @@
     syncPurpose();
   }
 
-  // Seamless in-place DOM refresh for /monitor queue cards
+  // Build HTML for a Classic TV Counter Card (Counter Number + Status Only, No Services Text)
+  function renderTvCounterCardHtml(cp, idx, pulse) {
+    const isMaroon = idx % 2 === 0;
+    const isUnavail = cp.status_key === "unavailable";
+    const capCls = isUnavail ? "cap-gray" : isMaroon ? "cap-maroon" : "cap-green";
+    const textCls = isUnavail ? "text-muted-tv" : isMaroon ? "text-maroon-tv" : "text-green-tv";
+    const pulseCls = pulse ? " qcard-called-pulse" : "";
+
+    return `
+      <div
+        class="monitor-qcard tv-qcard-${escapeHtml(cp.status_key)}${pulseCls}"
+        data-counter-id="${escapeHtml(cp.id)}"
+        data-counter-number="${escapeHtml(cp.counter_number)}"
+      >
+        <div class="monitor-qcard-cap ${capCls}"></div>
+        <div class="monitor-qcard-top">
+          <div class="monitor-qcard-top-row">
+            <span class="monitor-qcard-counter">Counter ${escapeHtml(cp.counter_number)}</span>
+            <span class="tv-status-dot tv-dot-${escapeHtml(cp.status_key)}" data-tv-status>${escapeHtml(cp.display_status)}</span>
+          </div>
+        </div>
+        <div class="monitor-qcard-now ${textCls}" data-qcard-now>${escapeHtml(cp.current_display)}</div>
+        <div class="monitor-qcard-divider"></div>
+        <div class="monitor-qcard-next" data-qcard-next>Up next: ${escapeHtml(cp.up_next_display)}</div>
+      </div>
+    `;
+  }
+
+  // Seamless in-place DOM refresh for /monitor counter panels & layout
   let bannerTimer = null;
   async function refreshMonitorInPlace(calledPayload) {
     try {
-      const res = await fetch("/monitor/state");
+      const isDraftPreview = monitorShell && monitorShell.dataset.preview === "1";
+      const url = isDraftPreview ? "/monitor/state?preview=draft" : "/monitor/state";
+      const res = await fetch(url);
       if (!res.ok) return;
       const state = await res.json();
-      (state.cards || []).forEach((c) => {
-        const cardEl = document.querySelector(`[data-qcard-code="${c.code}"]`);
-        if (!cardEl) return;
-        const nowEl = cardEl.querySelector("[data-qcard-now]");
-        const nextEl = cardEl.querySelector("[data-qcard-next]");
-        if (nowEl) nowEl.textContent = c.current_display;
-        if (nextEl) nextEl.textContent = "Up next: " + c.up_next_display;
-        if (calledPayload && c.current_raw === calledPayload.queue_number) {
-          cardEl.classList.remove("qcard-called-pulse");
-          void cardEl.offsetWidth;
-          cardEl.classList.add("qcard-called-pulse");
+      const panels = state.counters || state.cards || [];
+      const gridEl = document.getElementById("monitor-cards-grid");
+
+      if (gridEl) {
+        if (panels.length === 0) {
+          gridEl.className = "monitor-cards-row layout-count-0";
+          gridEl.style.gridTemplateColumns = "1fr";
+          gridEl.innerHTML = `<div class="monitor-empty-strip">Counters are currently closed — waiting for Supervisor to open a counter.</div>`;
+        } else {
+          const count = Math.max(1, Math.min(4, panels.length));
+          gridEl.className = `monitor-cards-row layout-count-${count}`;
+          gridEl.style.gridTemplateColumns = `repeat(${count}, minmax(0, 1fr))`;
+          gridEl.innerHTML = panels
+            .map((cp, idx) => {
+              const shouldPulse = Boolean(
+                calledPayload && cp.current_raw && cp.current_raw === calledPayload.queue_number
+              );
+              return renderTvCounterCardHtml(cp, idx, shouldPulse);
+            })
+            .join("");
         }
-      });
+      }
 
       const bannerEl = document.getElementById("monitor-live-banner");
       if (bannerEl) {
         if (calledPayload) {
-          bannerEl.textContent = `NOW CALLING ${calledPayload.display_number} — Proceed to ${calledPayload.counter}`;
+          const targetName = calledPayload.short_counter || calledPayload.counter;
+          bannerEl.textContent = `NOW CALLING ${calledPayload.display_number} — Proceed to ${targetName}`;
           clearTimeout(bannerTimer);
           bannerTimer = setTimeout(() => {
             bannerEl.textContent = state.announcement_text || "";
@@ -230,6 +281,81 @@
     } catch (_) {}
   }
 
+  // Seamless in-place DOM refresh for Supervisor Counter Monitoring (?tab=supervisor)
+  async function refreshSupervisorInPlace() {
+    const supRoot = document.querySelector('[data-supervisor-live="1"]');
+    if (!supRoot) return false;
+    try {
+      const res = await fetch("/admin/supervisor/state");
+      if (!res.ok) return false;
+      const data = await res.json();
+      const counters = data.counters || [];
+
+      let avail = 0;
+      let serv = 0;
+      let unav = 0;
+
+      counters.forEach((c) => {
+        if (c.is_configured) {
+          if (c.display_status === "Available") avail += 1;
+          else if (c.display_status === "Serving") serv += 1;
+          else unav += 1;
+        }
+        const card = supRoot.querySelector(`[data-sup-counter="${c.id}"]`);
+        if (!card) return;
+        card.className = `counter-monitor-card counter-state-${c.is_configured ? c.status_key : "unconfigured"}`;
+
+        const stEl = card.querySelector("[data-sup-status]");
+        if (stEl && c.is_configured) {
+          stEl.className = `counter-pill counter-pill-${c.status_key}`;
+          stEl.textContent = `● ${c.display_status}`;
+        }
+        const tEl = card.querySelector("[data-sup-ticket]");
+        if (tEl) tEl.textContent = c.current_ticket || "None";
+
+        const appEl = card.querySelector("[data-sup-applicant]");
+        if (appEl) {
+          if (c.current_ticket && c.current_ticket !== "None") {
+            appEl.textContent = `${c.current_applicant} — ${c.current_service}`;
+          } else if (c.display_status === "Available") {
+            appEl.textContent = "Ready to accept & call applicants";
+          } else {
+            appEl.textContent = "Counter unavailable for new routing";
+          }
+        }
+        const wEl = card.querySelector("[data-sup-waiting]");
+        if (wEl) wEl.textContent = String(c.waiting_count);
+        const nEl = card.querySelector("[data-sup-next]");
+        if (nEl) nEl.textContent = c.up_next_ticket || "---";
+        const dEl = card.querySelector("[data-sup-done]");
+        if (dEl) dEl.textContent = String(c.completed_today_count);
+
+        const svcWrap = card.querySelector("[data-sup-services]");
+        if (svcWrap) {
+          const svcs = c.assigned_services || [];
+          svcWrap.innerHTML = svcs.length
+            ? svcs
+                .map(
+                  (s) =>
+                    `<li class="counter-service-item"><span class="counter-service-check">✓</span><span>${escapeHtml(s.name)}</span></li>`
+                )
+                .join("")
+            : `<li class="counter-service-empty">No services selected yet — click "+ Add Services"</li>`;
+        }
+      });
+
+      const kAvail = supRoot.querySelector('[data-sup-kpi="available"]');
+      const kServ = supRoot.querySelector('[data-sup-kpi="serving"]');
+      const kUnav = supRoot.querySelector('[data-sup-kpi="unavailable"]');
+      if (kAvail) kAvail.textContent = String(avail);
+      if (kServ) kServ.textContent = String(serv);
+      if (kUnav) kUnav.textContent = String(unav);
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   // WebSocket Live Updates
   const wsMeta = document.body.dataset.wsRooms;
   if (wsMeta) {
@@ -239,16 +365,16 @@
 
     const connect = () => {
       const ws = new WebSocket(`${proto}//${location.host}/ws?rooms=${encodeURIComponent(wsMeta)}`);
-      ws.onmessage = (ev) => {
+      ws.onmessage = async (ev) => {
         try {
           const msg = JSON.parse(ev.data);
           if (isMonitor) {
             if (msg.type === "ticket_called") {
-              announceTicketOnTv(msg.display_number, msg.counter);
+              announceTicketOnTv(msg.display_number, msg.short_counter || msg.counter);
               refreshMonitorInPlace(msg);
               return;
             }
-            if (msg.type === "refresh") {
+            if (msg.type === "refresh" || msg.type === "counter_sync") {
               refreshMonitorInPlace(null);
               return;
             }
@@ -263,14 +389,24 @@
             const dlg = document.getElementById("turn-alert-dialog");
             if (dlg) {
               document.getElementById("turn-num").textContent = msg.display_number;
-              document.getElementById("turn-counter").textContent = msg.counter;
+              document.getElementById("turn-counter").textContent = msg.short_counter || msg.counter;
               document.getElementById("turn-msg").textContent = msg.message;
               dlg.showModal();
               return;
             }
           }
 
-          if (msg.type === "refresh" || msg.type === "reload" || msg.type === "ticket_called") {
+          if (document.querySelector('[data-supervisor-live="1"]')) {
+            await refreshSupervisorInPlace();
+            return;
+          }
+
+          if (
+            msg.type === "refresh" ||
+            msg.type === "counter_sync" ||
+            msg.type === "reload" ||
+            msg.type === "ticket_called"
+          ) {
             const openDialog = document.querySelector("dialog[open]");
             const activeTag = (document.activeElement && document.activeElement.tagName) || "";
             if (!openDialog && !["INPUT", "TEXTAREA", "SELECT"].includes(activeTag)) {

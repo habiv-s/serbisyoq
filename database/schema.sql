@@ -1,4 +1,4 @@
--- SerbisyoQ SQLite Schema (v2 — Full 5-Module Admin Console & Core Business Rules)
+-- SerbisyoQ SQLite Schema (v3 — Supervisor, 4 Counter Staff, Fair Routing & Dynamic TV)
 
 PRAGMA foreign_keys = ON;
 
@@ -11,23 +11,25 @@ CREATE TABLE IF NOT EXISTS service_categories (
     processing_minutes    INTEGER NOT NULL DEFAULT 30,
     processing_time_label TEXT    NOT NULL DEFAULT '30 minutes',
     required_docs         TEXT    NOT NULL DEFAULT '[]',        -- JSON array of strings
-    assigned_counter_id   INTEGER REFERENCES counters(id) ON DELETE SET NULL,
+    assigned_counter_id   INTEGER,
     show_on_monitor       INTEGER NOT NULL DEFAULT 1,
     is_active             INTEGER NOT NULL DEFAULT 1,
     sort_order            INTEGER NOT NULL DEFAULT 0
 );
 
--- 2. Service Counters (with multi-service assignment JSON array)
+-- 2. Service Counters (Maximum of 4 configured counters, starts with 0 configured)
 CREATE TABLE IF NOT EXISTS counters (
     id                    INTEGER PRIMARY KEY AUTOINCREMENT,
-    counter_number        INTEGER NOT NULL UNIQUE,
+    counter_number        INTEGER NOT NULL UNIQUE CHECK (counter_number BETWEEN 1 AND 4),
     label                 TEXT    NOT NULL,
-    default_category_code TEXT    REFERENCES service_categories(code) ON DELETE SET NULL,
+    default_category_code TEXT,
     assigned_categories   TEXT    NOT NULL DEFAULT '[]',        -- JSON array of service codes, e.g. '["J","E"]'
-    status                TEXT    NOT NULL DEFAULT 'ONLINE' CHECK (status IN ('ONLINE', 'PAUSED', 'OFFLINE'))
+    status                TEXT    NOT NULL DEFAULT 'OFFLINE' CHECK (status IN ('ONLINE', 'PAUSED', 'OFFLINE')),
+    is_configured         INTEGER NOT NULL DEFAULT 0,
+    rr_sequence           INTEGER NOT NULL DEFAULT 0
 );
 
--- 3. PESO Staff & Administrator Users
+-- 3. PESO Supervisor (1 ADMIN) & Counter Staff Users (Max 4 STAFF, 1 per Counter)
 CREATE TABLE IF NOT EXISTS staff_users (
     id                  INTEGER PRIMARY KEY AUTOINCREMENT,
     username            TEXT    NOT NULL UNIQUE,
@@ -94,7 +96,6 @@ CREATE TABLE IF NOT EXISTS monitor_media (
 );
 
 -- 7. TV Monitor Settings & Draft Isolation Snapshot (id = 1)
--- Draft columns are edited in Module C; Published columns drive the live public TV (/monitor)
 CREATE TABLE IF NOT EXISTS monitor_settings (
     id                       INTEGER PRIMARY KEY CHECK (id = 1),
     draft_announcement       TEXT    NOT NULL DEFAULT 'Welcome to City PESO Carmona, Cavite!',
@@ -122,18 +123,18 @@ CREATE TABLE IF NOT EXISTS monitor_settings (
     updated_at               TEXT
 );
 
--- 8. System Preferences (Module E — Singleton id = 1)
+-- 8. System Preferences (Singleton id = 1)
 CREATE TABLE IF NOT EXISTS system_preferences (
     id                 INTEGER PRIMARY KEY CHECK (id = 1),
     appearance         TEXT    NOT NULL DEFAULT 'light' CHECK (appearance IN ('light', 'dark', 'system')),
     timezone           TEXT    NOT NULL DEFAULT 'Asia/Manila',
     date_format        TEXT    NOT NULL DEFAULT 'YYYY-MM-DD',
     sound_enabled      INTEGER NOT NULL DEFAULT 1,
-    default_admin_page TEXT    NOT NULL DEFAULT 'queue',
+    default_admin_page TEXT    NOT NULL DEFAULT 'supervisor',
     updated_at         TEXT
 );
 
--- 9. Active Staff Sessions (Module E Security)
+-- 9. Active Staff Sessions
 CREATE TABLE IF NOT EXISTS staff_sessions (
     session_token TEXT    PRIMARY KEY,
     staff_id      INTEGER NOT NULL REFERENCES staff_users(id) ON DELETE CASCADE,
@@ -144,7 +145,7 @@ CREATE TABLE IF NOT EXISTS staff_sessions (
     is_revoked    INTEGER NOT NULL DEFAULT 0
 );
 
--- 10. Staff Login History (Module E Security)
+-- 10. Staff Login History
 CREATE TABLE IF NOT EXISTS login_history (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
     username   TEXT    NOT NULL,
@@ -155,7 +156,7 @@ CREATE TABLE IF NOT EXISTS login_history (
     logged_at  TEXT    NOT NULL
 );
 
--- 11. Staff Activity Audit Logs (Core Business Rule #2)
+-- 11. Staff & Supervisor Activity Audit Logs
 CREATE TABLE IF NOT EXISTS staff_audit_logs (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
     staff_id    INTEGER REFERENCES staff_users(id) ON DELETE SET NULL,
@@ -166,7 +167,7 @@ CREATE TABLE IF NOT EXISTS staff_audit_logs (
     created_at  TEXT    NOT NULL
 );
 
--- 12. Non-Destructive Annual Archiving (Core Business Rule #4)
+-- 12. Non-Destructive Annual Archiving
 CREATE TABLE IF NOT EXISTS archived_years (
     year        INTEGER PRIMARY KEY,
     archived_by TEXT    NOT NULL,
@@ -176,6 +177,9 @@ CREATE TABLE IF NOT EXISTS archived_years (
 
 CREATE INDEX IF NOT EXISTS idx_queue_tickets_date_status
     ON queue_tickets (queue_date, status, category_id);
+
+CREATE INDEX IF NOT EXISTS idx_queue_tickets_counter_date
+    ON queue_tickets (counter_id, queue_date, status);
 
 CREATE INDEX IF NOT EXISTS idx_notification_logs_ticket_event
     ON notification_logs (ticket_id, event_type, channel);

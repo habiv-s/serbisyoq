@@ -92,6 +92,8 @@ def init_db() -> None:
         # Idempotent migrations for pre-existing v1/v2 SQLite files
         _ensure_column(conn, "service_categories", "assigned_counter_id", "INTEGER REFERENCES counters(id) ON DELETE SET NULL")
         _ensure_column(conn, "counters", "assigned_categories", "TEXT NOT NULL DEFAULT '[]'")
+        _ensure_column(conn, "counters", "is_configured", "INTEGER NOT NULL DEFAULT 1")
+        _ensure_column(conn, "counters", "rr_sequence", "INTEGER NOT NULL DEFAULT 0")
         _ensure_column(conn, "staff_users", "assigned_counter_id", "INTEGER REFERENCES counters(id) ON DELETE SET NULL")
         _ensure_column(conn, "queue_tickets", "served_by_staff_id", "INTEGER REFERENCES staff_users(id) ON DELETE SET NULL")
         _ensure_column(conn, "queue_tickets", "cancel_reason", "TEXT NOT NULL DEFAULT ''")
@@ -122,78 +124,23 @@ def init_db() -> None:
 
         conn.executescript(SEED_PATH.read_text(encoding="utf-8"))
 
-        # Backfill assigned_counter_id per service if missing
-        default_svc_counter = {
-            "J": 1, "E": 1,
-            "L": 2, "S": 2,
-            "R": 3, "P": 3, "K": 3, "O": 3,
-            "C": 4, "D": 4,
-        }
-        for scode, cnum in default_svc_counter.items():
-            conn.execute(
-                """UPDATE service_categories
-                   SET assigned_counter_id = (SELECT id FROM counters WHERE counter_number = ?)
-                   WHERE code = ? AND assigned_counter_id IS NULL""",
-                (cnum, scode),
-            )
-
-        # Upgrade any pre-existing DB that still has old bracketed "[Local accredited..." document strings
-        legacy_row = conn.execute(
-            "SELECT id FROM service_categories WHERE code = 'J' AND required_docs LIKE '%[Local accredited%'"
-        ).fetchone()
-        if legacy_row is not None:
-            conn.execute("CREATE TEMP TABLE _clean_seed AS SELECT * FROM service_categories WHERE 0")
-            seed_sql = SEED_PATH.read_text(encoding="utf-8").replace(
-                "INSERT OR IGNORE INTO service_categories", "INSERT INTO _clean_seed"
-            )
-            for stmt in seed_sql.split(";"):
-                if "INSERT INTO _clean_seed" in stmt:
-                    conn.execute(stmt)
-            conn.execute(
-                """UPDATE service_categories
-                   SET description = (SELECT description FROM _clean_seed WHERE _clean_seed.code = service_categories.code),
-                       required_docs = (SELECT required_docs FROM _clean_seed WHERE _clean_seed.code = service_categories.code)
-                   WHERE code IN (SELECT code FROM _clean_seed)"""
-            )
-            conn.execute("DROP TABLE _clean_seed")
-
-        # Backfill assigned_categories if empty on existing counters
-        backfill = {
-            1: '["J","E"]',
-            2: '["L","S"]',
-            3: '["R","P","K","O"]',
-            4: '["C","D"]',
-        }
-        for cnum, json_codes in backfill.items():
-            conn.execute(
-                "UPDATE counters SET assigned_categories = ? WHERE counter_number = ? AND assigned_categories = '[]'",
-                (json_codes, cnum),
-            )
-
-        # Ensure default Administrator account
+        # Ensure single Supervisor account (separate from the 4 Staff Counter accounts)
         existing_admin = conn.execute(
-            "SELECT id FROM staff_users WHERE username = ?",
-            (settings.default_admin_username,),
+            "SELECT id FROM staff_users WHERE role = 'ADMIN' ORDER BY id ASC LIMIT 1"
         ).fetchone()
         if existing_admin is None:
             conn.execute(
-                """INSERT INTO staff_users (username, full_name, role, assigned_counter_id, password_hash, created_at)
-                   VALUES (?, ?, 'ADMIN', 1, ?, ?)""",
+                """INSERT INTO staff_users (username, full_name, role, assigned_counter_id, password_hash, is_active, created_at)
+                   VALUES (?, ?, 'ADMIN', NULL, ?, 1, ?)""",
                 (
                     settings.default_admin_username,
-                    "PESO Administrator",
+                    "PESO Supervisor",
                     hash_password(settings.default_admin_password),
                     now_str(),
                 ),
             )
-
-        # Ensure default PESO Staff account for role testing
-        existing_staff = conn.execute(
-            "SELECT id FROM staff_users WHERE username = 'staff'"
-        ).fetchone()
-        if existing_staff is None:
+        else:
             conn.execute(
-                """INSERT INTO staff_users (username, full_name, role, assigned_counter_id, password_hash, created_at)
-                   VALUES ('staff', 'PESO Counter Officer', 'STAFF', 3, ?, ?)""",
-                (hash_password("peso-staff-2026"), now_str()),
+                "UPDATE staff_users SET assigned_counter_id = NULL, is_active = 1 WHERE id = ?",
+                (existing_admin["id"],),
             )

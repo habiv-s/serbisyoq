@@ -1,8 +1,9 @@
 """
-Private PESO TV Display Monitor (/monitor):
-  - Restricted strictly to authenticated PESO Staff & Administrators
+PESO TV Display Monitor (/monitor):
+  - Dynamically displays configured counters (1..4) and their real-time availability
+    (Available = Green, Serving = Yellow, Unavailable = Red/Gray)
   - Supports Draft Isolation Preview (?preview=draft)
-  - Exposes /monitor/state JSON for seamless in-place live queue updates (preserving video & voice TTS)
+  - Exposes /monitor/state JSON for seamless in-place WebSocket synchronization without page reload
 """
 
 from __future__ import annotations
@@ -18,17 +19,41 @@ from app.utils import display_queue_number
 
 router = APIRouter()
 
-FALLBACK_CARDS = [
-    {"code": "J", "name": "Job Fair", "current_ticket": None, "up_next_ticket": None},
-    {"code": "L", "name": "LRA", "current_ticket": None, "up_next_ticket": None},
-    {"code": "S", "name": "SRA", "current_ticket": None, "up_next_ticket": None},
-    {"code": "R", "name": "Recommendation", "current_ticket": None, "up_next_ticket": None},
-]
+
+def _select_counter_panels(snapshot: dict, panel_count: int) -> list[dict]:
+    configured = snapshot.get("configured_counters") or []
+    limit = max(1, min(4, int(panel_count or 4)))
+    return configured[:limit]
 
 
-def _select_cards(snapshot: dict, panel_count: int) -> list[dict]:
-    base = snapshot["category_cards"] or FALLBACK_CARDS
-    return base[: max(1, min(8, panel_count))]
+def _serialize_counter_panel(c: dict) -> dict:
+    cur = c.get("current_ticket")
+    nxt = c.get("up_next_ticket")
+    services = c.get("assigned_services") or []
+    if cur:
+        current_display = display_queue_number(cur["queue_number"])
+    elif c.get("display_status") == "Available":
+        current_display = "---"
+    else:
+        current_display = "CLOSED"
+
+    return {
+        "id": c["id"],
+        "counter_number": c["counter_number"],
+        "code": f"C{c['counter_number']}",
+        "label": f"Counter {c['counter_number']}",
+        "custom_label": c["label"],
+        "display_status": c["display_status"],
+        "status_key": c["status_key"],
+        "assigned_services": services,
+        "services_summary": " • ".join(s["name"] for s in services) if services else "No services assigned",
+        "staff_name": c.get("staff_full_name") or "",
+        "current_display": current_display,
+        "current_raw": cur["queue_number"] if cur else "",
+        "current_service": cur.get("category_name", "") if cur else "",
+        "up_next_display": display_queue_number(nxt["queue_number"]) if nxt else "---",
+        "waiting_count": int(c.get("waiting_count") or 0),
+    }
 
 
 @router.get("/monitor", response_class=HTMLResponse)
@@ -41,8 +66,8 @@ def private_tv_monitor(request: Request, preview: str = "") -> Response:
     snapshot = queue_engine.get_monitor_snapshot(preview_draft=use_draft)
     prefs = get_system_preferences()
     active_settings = snapshot["monitor_settings"]
-    panel_count = int(active_settings.get("visible_panel_count") or 4)
-    cards = _select_cards(snapshot, panel_count)
+    max_panels = int(active_settings.get("visible_panel_count") or 4)
+    counter_panels = [_serialize_counter_panel(c) for c in _select_counter_panels(snapshot, max_panels)]
 
     return templates.TemplateResponse(
         request=request,
@@ -50,8 +75,8 @@ def private_tv_monitor(request: Request, preview: str = "") -> Response:
         context={
             "staff": staff,
             "snapshot": snapshot,
-            "cards": cards,
-            "panel_count": len(cards),
+            "counter_panels": counter_panels,
+            "panel_count": len(counter_panels),
             "media_items": snapshot["monitor_media"],
             "settings": active_settings,
             "prefs": prefs,
@@ -70,28 +95,14 @@ def private_tv_monitor_state(request: Request, preview: str = "") -> Response:
     use_draft = preview == "draft"
     snapshot = queue_engine.get_monitor_snapshot(preview_draft=use_draft)
     active_settings = snapshot["monitor_settings"]
-    panel_count = int(active_settings.get("visible_panel_count") or 4)
-    cards = _select_cards(snapshot, panel_count)
-
-    serialized_cards = []
-    for c in cards:
-        cur = c.get("current_ticket")
-        nxt = c.get("up_next_ticket")
-        serialized_cards.append(
-            {
-                "code": c["code"],
-                "name": c["name"],
-                "current_display": display_queue_number(cur["queue_number"]) if cur else f"{c['code']} ---",
-                "current_raw": cur["queue_number"] if cur else "",
-                "counter_label": (cur.get("counter_label") or "") if cur else "",
-                "up_next_display": display_queue_number(nxt["queue_number"]) if nxt else "---",
-            }
-        )
+    max_panels = int(active_settings.get("visible_panel_count") or 4)
+    serialized_panels = [_serialize_counter_panel(c) for c in _select_counter_panels(snapshot, max_panels)]
 
     return JSONResponse(
         {
             "announcement_text": active_settings.get("announcement_text", ""),
-            "panel_count": len(serialized_cards),
-            "cards": serialized_cards,
+            "panel_count": len(serialized_panels),
+            "counters": serialized_panels,
+            "cards": serialized_panels,
         }
     )

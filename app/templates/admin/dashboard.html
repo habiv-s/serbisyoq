@@ -1,33 +1,53 @@
 {% extends "base.html" %}
 
-{% block title %}SerbisyoQ Admin Dashboard — City PESO Carmona{% endblock %}
+{% block title %}
+  {% if is_admin_user %}SerbisyoQ Supervisor Dashboard — City PESO Carmona{% else %}SerbisyoQ Counter Staff Dashboard{% endif %}
+{% endblock %}
 {% block theme %}{{ prefs.appearance or 'light' }}{% endblock %}
 {% block sound_enabled %}{{ '1' if prefs.sound_enabled else '0' }}{% endblock %}
 {% block date_format %}{{ prefs.date_format or 'YYYY-MM-DD' }}{% endblock %}
-{% block ws_rooms %}{% if active_tab == 'queue' %}queue{% endif %}{% endblock %}
+{% block ws_rooms %}{% if active_tab in ['supervisor', 'queue'] %}queue,monitor{% endif %}{% endblock %}
 
 {% block shell %}
 <div class="admin-shell">
-  <!-- Sidebar Menu (5 Modules) -->
+  <!-- Sidebar Menu (Unified Supervisor Tab vs. Counter Staff) -->
   <aside class="admin-sidebar">
     <div>
-      <div class="admin-logo-box">SerbisyoQ</div>
+      <div class="admin-logo-box">
+        <div style="text-align: center; line-height: 1.2;">
+          <div>SerbisyoQ</div>
+          <div style="font-size: 0.7rem; font-weight: 700; color: #8b6f4e; margin-top: 0.2rem;">
+            {{ 'SUPERVISOR CONSOLE' if is_admin_user else ('COUNTER ' ~ (staff.counter_number or '') ~ ' PORTAL') }}
+          </div>
+        </div>
+      </div>
+
       <nav class="admin-nav">
+        {% if is_admin_user %}
+        <a href="/admin?tab=supervisor" class="admin-nav-link {% if active_tab == 'supervisor' %}active{% endif %}">
+          1. Supervisor Dashboard
+        </a>
         <a href="/admin?tab=queue" class="admin-nav-link {% if active_tab == 'queue' %}active{% endif %}">
-          1. Queue Management
+          2. Queue Management
+        </a>
+        <a href="/admin?tab=analytics" class="admin-nav-link {% if active_tab == 'analytics' %}active{% endif %}">
+          3. Analytics &amp; Reports
+        </a>
+        <a href="/admin?tab=display" class="admin-nav-link {% if active_tab == 'display' %}active{% endif %}">
+          4. Live Display Settings
+        </a>
+        <a href="/admin?tab=services" class="admin-nav-link {% if active_tab == 'services' %}active{% endif %}">
+          5. Application Settings
+        </a>
+        <a href="/admin?tab=general" class="admin-nav-link {% if active_tab == 'general' %}active{% endif %}">
+          6. General Settings
+        </a>
+        {% else %}
+        <a href="/admin?tab=queue" class="admin-nav-link {% if active_tab == 'queue' %}active{% endif %}">
+          1. Counter Queue Management
         </a>
         <a href="/admin?tab=analytics" class="admin-nav-link {% if active_tab == 'analytics' %}active{% endif %}">
           2. Analytics &amp; Reports
-        </a>
-        {% if is_admin_user %}
-        <a href="/admin?tab=display" class="admin-nav-link {% if active_tab == 'display' %}active{% endif %}">
-          3. Live Display Settings
-        </a>
-        <a href="/admin?tab=services" class="admin-nav-link {% if active_tab == 'services' %}active{% endif %}">
-          4. Application Settings
-        </a>
-        <a href="/admin?tab=general" class="admin-nav-link {% if active_tab == 'general' %}active{% endif %}">
-          5. General Settings
         </a>
         {% endif %}
       </nav>
@@ -55,22 +75,35 @@
         </button>
         <div>
           <h1 style="font-size: 1.25rem;">
-            SerbisyoQ Admin —
-            {% if active_tab == 'queue' %}Queue Management
-            {% elif active_tab == 'analytics' %}Analytics &amp; Reports
-            {% elif active_tab == 'display' %}Live Display Settings
-            {% elif active_tab == 'services' %}Application Settings
-            {% else %}General Settings{% endif %}
+            {% if is_admin_user %}
+              SerbisyoQ Supervisor —
+              {% if active_tab == 'supervisor' %}Counters, Service Assignment &amp; Staff
+              {% elif active_tab == 'queue' %}Queue Management
+              {% elif active_tab == 'analytics' %}Analytics &amp; Reports
+              {% elif active_tab == 'display' %}Live Display Settings
+              {% elif active_tab == 'services' %}Application Settings
+              {% else %}General Settings{% endif %}
+            {% else %}
+              Counter {{ staff.counter_number or '—' }} Staff Dashboard —
+              {% if active_tab == 'analytics' %}Analytics &amp; Reports{% else %}Assigned Queue{% endif %}
+            {% endif %}
           </h1>
         </div>
       </div>
 
       <div class="header-meta-group">
+        {% if is_admin_user %}
         <span class="header-pill">
-          🖥 {{ staff.assigned_counter_label or 'All Counters' }}
+          👑 Supervisor (Full Access)
         </span>
+        {% else %}
+        <span class="header-pill">
+          🖥 Counter {{ staff.counter_number or '—' }}
+          {% if my_counter %}• {{ my_counter.display_status }}{% endif %}
+        </span>
+        {% endif %}
         <span class="header-pill gold">
-          👤 {{ staff.full_name or staff.username }} ({{ staff.role }})
+          👤 {{ staff.full_name or staff.username }} ({{ 'SUPERVISOR' if is_admin_user else 'STAFF' }})
         </span>
         <span class="admin-clock" data-live-clock data-with-date="1" style="font-size: 0.92rem;">
           --
@@ -86,7 +119,9 @@
       <div class="alert-error">{{ error_message }}</div>
       {% endif %}
 
-      {% if active_tab == 'queue' %}
+      {% if active_tab == 'supervisor' %}
+        {% include "admin/modules/supervisor.html" %}
+      {% elif active_tab == 'queue' %}
         {% include "admin/modules/queue.html" %}
       {% elif active_tab == 'analytics' %}
         {% include "admin/modules/analytics.html" %}
