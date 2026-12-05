@@ -22,6 +22,27 @@ def log_staff_action(
         )
 
 
+def log_pii_access(
+    staff: dict | None,
+    access_type: str,
+    *,
+    applicant_id: str | None = None,
+    ticket_id: str | None = None,
+    ip_address: str = "",
+) -> None:
+    """Record private PII inspection or export into pii_access_logs."""
+    if access_type not in {"VIEW_DETAILS", "EXPORT_CSV", "EXPORT_XLSX", "EXPORT_PDF"}:
+        return
+    staff_id = staff.get("id") if staff else None
+    with get_conn() as conn:
+        conn.execute(
+            """INSERT INTO pii_access_logs
+                   (staff_id, applicant_id, ticket_id, access_type, ip_address, accessed_at)
+               VALUES (?, ?, ?, ?, ?, ?)""",
+            (staff_id, applicant_id, ticket_id, access_type, ip_address, now_str()),
+        )
+
+
 def list_audit_logs(limit: int = 60) -> list[dict]:
     with get_conn() as conn:
         rows = conn.execute(

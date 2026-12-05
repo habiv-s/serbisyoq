@@ -19,7 +19,9 @@ from app.dsa.structures import (
     UndoStack,
 )
 from app.services.audit import is_year_archived
+from app.services.charter_requirements import build_requirements_table
 from app.utils import normalize_ph_phone, normalize_queue_number, now_str, today_str
+from app.validators import validate_application_payload
 
 
 def _parse_json_list(raw: Any) -> list:
@@ -37,7 +39,10 @@ def _parse_json_list(raw: Any) -> list:
 
 def _parse_category(row_dict: dict[str, Any]) -> dict[str, Any]:
     out = dict(row_dict)
-    out["required_docs"] = [str(x) for x in _parse_json_list(out.get("required_docs"))]
+    docs_list = [str(x) for x in _parse_json_list(out.get("required_docs"))]
+    out["required_docs"] = docs_list
+    svc_code = str(out.get("category_code") or out.get("code") or "")
+    out["required_docs_table"] = build_requirements_table(svc_code, docs_list)
     out["show_on_monitor"] = bool(out.get("show_on_monitor"))
     out["is_active"] = bool(out.get("is_active"))
     return out
@@ -699,10 +704,28 @@ class QueueEngine:
         today = today_str()
         if is_year_archived(today):
             raise ValueError("Current reporting year is archived as read-only.")
-        now = now_str()
-        normalized_phone = normalize_ph_phone(phone_number)
-        ticket_id = str(uuid.uuid4())
+
         upper_code = category_code.strip().upper()
+        validated, val_err = validate_application_payload(
+            {
+                "applicant_name": applicant_name,
+                "date_of_birth": date_of_birth or "",
+                "phone_number": phone_number,
+                "email": email,
+                "address_line": address_line,
+                "street": street,
+                "barangay": barangay,
+                "city": city,
+                "purpose_choice": upper_code or "O",
+                "other_purpose_text": purpose_notes or "",
+            }
+        )
+        if val_err or validated is None:
+            raise ValueError(val_err or "Invalid application form details.")
+
+        now = now_str()
+        applicant_id = str(uuid.uuid4())
+        ticket_id = str(uuid.uuid4())
 
         with get_conn() as conn:
             with transaction(conn):
@@ -728,34 +751,65 @@ class QueueEngine:
                 queue_number = f"{category['code']}-{next_seq:03d}"
 
                 conn.execute(
+                    """INSERT INTO applicants
+                           (id, full_name, date_of_birth, phone_e164, email,
+                            address_line, street, barangay, city, privacy_consent, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)""",
+                    (
+                        applicant_id,
+                        validated.applicant_name,
+                        validated.date_of_birth or None,
+                        validated.phone_number,
+                        validated.email,
+                        validated.address_line,
+                        validated.street,
+                        validated.barangay,
+                        validated.city,
+                        now,
+                    ),
+                )
+
+                conn.execute(
                     """INSERT INTO queue_tickets
-                           (id, queue_number, queue_date, category_id, counter_id, applicant_name,
-                            date_of_birth, phone_number, email, address_line, street, barangay, city,
+                           (id, queue_number, queue_date, applicant_id, category_id, counter_id,
+                            applicant_name, date_of_birth, phone_number, email,
+                            address_line, street, barangay, city,
                             purpose_notes, status, created_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'WAITING', ?)""",
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'WAITING', ?)""",
                     (
                         ticket_id,
                         queue_number,
                         today,
+                        applicant_id,
                         category["id"],
                         chosen_counter["id"],
-                        applicant_name.strip(),
-                        (date_of_birth or "").strip() or None,
-                        normalized_phone,
-                        email.strip().lower(),
-                        address_line.strip(),
-                        street.strip(),
-                        barangay.strip(),
-                        city.strip(),
-                        purpose_notes.strip(),
+                        validated.applicant_name,
+                        validated.date_of_birth or None,
+                        validated.phone_number,
+                        validated.email,
+                        validated.address_line,
+                        validated.street,
+                        validated.barangay,
+                        validated.city,
+                        validated.other_purpose_text,
                         now,
                     ),
                 )
                 inserted = conn.execute(
-                    """SELECT qt.*, sc.code AS category_code, sc.name AS category_name,
+                    """SELECT qt.*,
+                              COALESCE(a.full_name, qt.applicant_name) AS applicant_name,
+                              COALESCE(a.date_of_birth, qt.date_of_birth) AS date_of_birth,
+                              COALESCE(a.phone_e164, qt.phone_number) AS phone_number,
+                              COALESCE(a.email, qt.email) AS email,
+                              COALESCE(a.address_line, qt.address_line) AS address_line,
+                              COALESCE(a.street, qt.street) AS street,
+                              COALESCE(a.barangay, qt.barangay) AS barangay,
+                              COALESCE(a.city, qt.city) AS city,
+                              sc.code AS category_code, sc.name AS category_name,
                               sc.processing_minutes, sc.processing_time_label, sc.required_docs,
                               c.counter_number, c.label AS counter_label
                        FROM queue_tickets qt
+                       LEFT JOIN applicants a ON a.id = qt.applicant_id
                        JOIN service_categories sc ON sc.id = qt.category_id
                        LEFT JOIN counters c ON c.id = qt.counter_id
                        WHERE qt.id = ?""",
@@ -1003,10 +1057,20 @@ class QueueEngine:
         today = today_str()
         with get_conn() as conn:
             row = conn.execute(
-                """SELECT qt.*, sc.code AS category_code, sc.name AS category_name,
+                """SELECT qt.*,
+                          COALESCE(a.full_name, qt.applicant_name) AS applicant_name,
+                          COALESCE(a.date_of_birth, qt.date_of_birth) AS date_of_birth,
+                          COALESCE(a.phone_e164, qt.phone_number) AS phone_number,
+                          COALESCE(a.email, qt.email) AS email,
+                          COALESCE(a.address_line, qt.address_line) AS address_line,
+                          COALESCE(a.street, qt.street) AS street,
+                          COALESCE(a.barangay, qt.barangay) AS barangay,
+                          COALESCE(a.city, qt.city) AS city,
+                          sc.code AS category_code, sc.name AS category_name,
                           sc.processing_minutes, sc.processing_time_label, sc.required_docs,
                           c.counter_number, c.label AS counter_label
                    FROM queue_tickets qt
+                   LEFT JOIN applicants a ON a.id = qt.applicant_id
                    JOIN service_categories sc ON sc.id = qt.category_id
                    LEFT JOIN counters c ON c.id = qt.counter_id
                    WHERE qt.queue_number = ? AND qt.queue_date = ?""",

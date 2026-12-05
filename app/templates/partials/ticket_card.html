@@ -117,16 +117,13 @@
   {% endif %}
 
   <!-- Collapsible / Clean Required Documents & Sent Alerts -->
-  {% if ticket.required_docs %}
+  {% if ticket.required_docs_table or ticket.required_docs %}
   <details class="portal-section-box" open style="margin-top: 1.15rem;">
     <summary style="cursor: pointer; font-size: 0.82rem; font-weight: 800; color: #761522;">
-      📋 Required Citizen's Charter Documents ({{ ticket.required_docs | length }})
+      📋 Required Citizen's Charter Documents
     </summary>
-    <ul class="docs-list" style="margin-top: 0.65rem;">
-      {% for doc in ticket.required_docs %}
-      <li>{{ doc }}</li>
-      {% endfor %}
-    </ul>
+    {% set docs_table = ticket.required_docs_table %}
+    {% include "partials/docs_table.html" %}
   </details>
   {% endif %}
 

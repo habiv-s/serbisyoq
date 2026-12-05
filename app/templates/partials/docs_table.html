@@ -1,0 +1,50 @@
+{# Expects `docs_table` dict: {"sections": [{"heading": ..., "rows": [{"requirement", "photocopy", "photocopy_label", "original", "original_label"}]}], "notes": [...]} #}
+{% if docs_table and docs_table.sections %}
+<div class="docs-table-wrap">
+  <table class="docs-req-table">
+    <thead>
+      <tr>
+        <th style="width: 60%;">Requirements</th>
+        <th class="col-center" style="width: 20%;">Photocopy</th>
+        <th class="col-center" style="width: 20%;">Original</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for sec in docs_table.sections %}
+        {% if sec.heading and (docs_table.sections | length > 1 or sec.heading != 'Requirements') %}
+        <tr class="docs-sec-row">
+          <td colspan="3">{{ sec.heading }}</td>
+        </tr>
+        {% endif %}
+        {% for r in sec.rows %}
+        <tr>
+          <td class="docs-req-name">{{ r.requirement }}</td>
+          <td class="col-center">
+            {% if r.photocopy %}
+              <span class="req-pill-yes" aria-label="Required: {{ r.photocopy_label }}">✓ {{ r.photocopy_label }}</span>
+            {% else %}
+              <span class="req-badge req-badge-no" aria-label="Not required" title="Not required">✕</span>
+            {% endif %}
+          </td>
+          <td class="col-center">
+            {% if r.original %}
+              <span class="req-pill-yes" aria-label="Required: {{ r.original_label }}">✓ {{ r.original_label }}</span>
+            {% else %}
+              <span class="req-badge req-badge-no" aria-label="Not required" title="Not required">✕</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      {% endfor %}
+    </tbody>
+  </table>
+
+  {% if docs_table.notes %}
+  <div class="docs-req-notes">
+    {% for note in docs_table.notes %}
+      <div><strong>Note:</strong> {{ note }}</div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endif %}

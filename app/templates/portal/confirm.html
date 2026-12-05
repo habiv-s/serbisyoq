@@ -91,11 +91,8 @@
     <!-- Citizen's Charter Required Documents -->
     <div class="portal-section-box" style="margin-top: 1rem;">
       <div class="portal-section-heading">Citizen's Charter Documentary Requirements</div>
-      <ul class="docs-list">
-        {% for doc in resolved_category.required_docs %}
-        <li>{{ doc }}</li>
-        {% endfor %}
-      </ul>
+      {% set docs_table = resolved_category.required_docs_table %}
+      {% include "partials/docs_table.html" %}
     </div>
 
     <!-- Confirm & Generate Ticket Form -->

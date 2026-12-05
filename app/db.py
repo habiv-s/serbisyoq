@@ -77,7 +77,16 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
+def _table_exists(conn: sqlite3.Connection, table: str) -> bool:
+    row = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (table,)
+    ).fetchone()
+    return row is not None
+
+
 def _ensure_column(conn: sqlite3.Connection, table: str, column: str, definition: str) -> None:
+    if not _table_exists(conn, table):
+        return
     cols = {r["name"] for r in conn.execute(f"PRAGMA table_info({table})").fetchall()}
     if column not in cols:
         conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
@@ -87,6 +96,13 @@ def init_db() -> None:
     """Create/upgrade tables, insert seed data if missing, and seed default ADMIN + STAFF accounts."""
     with get_conn() as conn:
         conn.execute("PRAGMA journal_mode = WAL")
+
+        # Pre-schema column migrations for existing v1/v2/v3 SQLite databases before index creation
+        _ensure_column(conn, "staff_users", "failed_attempts", "INTEGER NOT NULL DEFAULT 0")
+        _ensure_column(conn, "staff_users", "locked_until", "TEXT")
+        _ensure_column(conn, "staff_sessions", "expires_at", "TEXT")
+        _ensure_column(conn, "queue_tickets", "applicant_id", "TEXT REFERENCES applicants(id) ON DELETE RESTRICT")
+
         conn.executescript(SCHEMA_PATH.read_text(encoding="utf-8"))
 
         # Idempotent migrations for pre-existing v1/v2 SQLite files

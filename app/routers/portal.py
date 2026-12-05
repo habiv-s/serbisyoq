@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import re
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, BackgroundTasks, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
@@ -12,12 +12,11 @@ from app.services.notifications import notification_service
 from app.services.queue_engine import queue_engine
 from app.services.realtime import notify_counters_changed, notify_queue_changed
 from app.templating import templates
+from app.validators import validate_application_payload
 
 router = APIRouter()
 
 ACTIVE_TICKET_COOKIE = "serbisyoq_active_ticket"
-PHONE_RE = re.compile(r"^(\+639|639|09)\d{9}$")
-EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
 
 
 @router.get("/", include_in_schema=False)
@@ -103,11 +102,10 @@ def portal_review_submission(
     selectable = [c for c in categories if c["code"] != "O"]
     available_codes = {c["code"] for c in categories}
 
-    clean_phone = re.sub(r"[^\d+]", "", phone_number)
-    form_values = {
+    raw_form = {
         "applicant_name": applicant_name.strip(),
         "date_of_birth": date_of_birth.strip(),
-        "phone_number": clean_phone,
+        "phone_number": phone_number.strip(),
         "email": email.strip().lower(),
         "address_line": address_line.strip(),
         "street": street.strip(),
@@ -118,18 +116,16 @@ def portal_review_submission(
     }
 
     error = ""
+    validated = None
     if not categories:
         error = "All PESO service counters are currently offline. Please wait for staff to open a counter."
-    elif len(form_values["applicant_name"]) < 2:
-        error = "Please enter your full name."
-    elif not PHONE_RE.match(form_values["phone_number"]):
-        error = "Please enter a valid Philippine mobile number (e.g. 09171234567 or +639171234567)."
-    elif not EMAIL_RE.match(form_values["email"]):
-        error = "Please enter a valid email address."
-    elif not all(form_values[k] for k in ("address_line", "street", "barangay", "city")):
-        error = "Please complete your Address, Street, Barangay, and City."
-    elif form_values["purpose_choice"] == "OTHERS" and len(form_values["other_purpose_text"]) < 3:
-        error = 'Please specify your purpose under "Others" so we can categorize your request.'
+    else:
+        validated, error = validate_application_payload(raw_form)
+        if not error and validated is not None:
+            if validated.purpose_choice != "OTHERS" and validated.purpose_choice not in available_codes:
+                error = "Selected PESO service is currently unavailable."
+
+    form_values = validated.model_dump() if validated is not None else raw_form
 
     if error:
         return templates.TemplateResponse(
@@ -199,7 +195,8 @@ def portal_confirm_generate(
             purpose_notes=purpose_notes,
         )
     except ValueError as exc:
-        return RedirectResponse(url=f"/portal?step=form&error={exc}", status_code=303)
+        qs = urlencode({"step": "form", "error": str(exc)})
+        return RedirectResponse(url=f"/portal?{qs}", status_code=303)
 
     background_tasks.add_task(notification_service.notify_ticket_created, ticket, category)
     notify_queue_changed()

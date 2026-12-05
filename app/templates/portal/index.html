@@ -140,35 +140,49 @@
           <div class="portal-section-heading">1. Applicant &amp; Contact Details</div>
           <div class="grid-2">
             <div>
-              <label class="field-label">Full Name / Company Name</label>
+              <label class="field-label">Full Name / Company Name <span class="field-hint">(Capitalize First Letter)</span></label>
               <input
                 type="text"
                 name="applicant_name"
                 required
+                minlength="2"
+                maxlength="100"
+                pattern="[A-ZÀ-Ý][A-Za-zÀ-ÿ0-9 .,'&amp;()\-]{1,99}"
+                title="Start each name with a capital letter, e.g. Juan M. Dela Cruz"
                 value="{{ form_values.applicant_name }}"
                 placeholder="e.g. Juan M. Dela Cruz"
                 class="input"
               />
             </div>
             <div>
-              <label class="field-label">Date of Birth <span class="field-hint">(Optional)</span></label>
+              <label class="field-label">Date of Birth <span class="field-hint">(Optional • YYYY-MM-DD)</span></label>
               <input
                 type="date"
                 name="date_of_birth"
+                min="1926-01-01"
                 value="{{ form_values.date_of_birth }}"
                 class="input"
               />
             </div>
             <div>
-              <label class="field-label">Mobile Number</label>
-              <input
-                type="tel"
-                name="phone_number"
-                required
-                value="{{ form_values.phone_number }}"
-                placeholder="e.g. 09171234567"
-                class="input"
-              />
+              <label class="field-label">Mobile Number <span class="field-hint">(PH +63 Format)</span></label>
+              <div class="phone-input-group">
+                <span class="phone-prefix-badge" title="Philippines (+63)">🇵🇭 +63</span>
+                <input
+                  type="tel"
+                  name="phone_number"
+                  required
+                  minlength="10"
+                  maxlength="16"
+                  pattern="(\+63\s?9|63\s?9|09|9)[0-9\s\-]{9,12}"
+                  title="Philippine mobile number: +639171234567, 9171234567, or 09171234567"
+                  value="{{ form_values.phone_number }}"
+                  placeholder="+639171234567 or 9171234567"
+                  onfocus="if(!this.value.trim()){this.value='+63';}"
+                  onblur="if(this.value.trim()==='+63'){this.value='';}"
+                  class="input"
+                />
+              </div>
             </div>
             <div>
               <label class="field-label">Email Address</label>
@@ -176,6 +190,10 @@
                 type="email"
                 name="email"
                 required
+                minlength="5"
+                maxlength="120"
+                pattern="[a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}"
+                title="Valid email format: name@domain.com"
                 value="{{ form_values.email }}"
                 placeholder="e.g. juan.delacruz@gmail.com"
                 class="input"
@@ -194,6 +212,10 @@
                 type="text"
                 name="address_line"
                 required
+                minlength="1"
+                maxlength="120"
+                pattern="[A-Za-zÀ-ÿ0-9#][A-Za-zÀ-ÿ0-9\s#.,'()/&amp;\-]{0,119}"
+                title="House, unit, or block & lot number"
                 value="{{ form_values.address_line }}"
                 placeholder="e.g. Blk 4 Lot 12 Phase 2"
                 class="input"
@@ -205,6 +227,10 @@
                 type="text"
                 name="street"
                 required
+                minlength="2"
+                maxlength="100"
+                pattern="[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9\s#.,'()/&amp;\-]{1,99}"
+                title="2–100 characters"
                 value="{{ form_values.street }}"
                 placeholder="e.g. J.M. Loyola Street"
                 class="input"
@@ -216,6 +242,10 @@
                 type="text"
                 name="barangay"
                 required
+                minlength="2"
+                maxlength="80"
+                pattern="[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9\s#.,'()/&amp;\-]{1,79}"
+                title="2–80 characters"
                 value="{{ form_values.barangay }}"
                 placeholder="e.g. Brgy. Maduya"
                 class="input"
@@ -227,8 +257,12 @@
                 type="text"
                 name="city"
                 required
+                minlength="2"
+                maxlength="80"
+                pattern="[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ\s.,'()\-]{1,79}"
+                title="2–80 letters"
                 value="{{ form_values.city }}"
-                placeholder="e.g. Carmona, Cavite"
+                placeholder="e.g. Carmona"
                 class="input"
               />
             </div>
@@ -271,13 +305,10 @@
           {% for cat in selectable_purposes %}
           <div data-docs-for="{{ cat.code }}" class="card-cream" style="display: none; margin-top: 0.85rem;">
             <div style="font-size: 0.78rem; font-weight: 800; color: #761522;">
-              📋 Required Documents — {{ cat.name }}
+              📋 Documentary Requirements — {{ cat.name }}
             </div>
-            <ul class="docs-list">
-              {% for doc in cat.required_docs %}
-              <li>{{ doc }}</li>
-              {% endfor %}
-            </ul>
+            {% set docs_table = cat.required_docs_table %}
+            {% include "partials/docs_table.html" %}
           </div>
           {% endfor %}
         </div>

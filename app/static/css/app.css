@@ -1483,3 +1483,157 @@ html[data-theme="dark"] .aligned-checklist-row:has(input:checked) {
   background: #27231a;
   border-color: var(--gold);
 }
+
+
+/* ==========================================================================
+   Citizen's Charter Documentary Requirements Table & +63 Phone Input
+   ========================================================================== */
+.phone-input-group {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+}
+.phone-prefix-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0 0.72rem;
+  background: var(--cream);
+  border: 1px solid #cbd5e1;
+  border-right: none;
+  border-radius: 0.65rem 0 0 0.65rem;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--maroon);
+  white-space: nowrap;
+  user-select: none;
+}
+.phone-input-group .input {
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  flex: 1;
+  min-width: 0;
+}
+
+.docs-table-wrap {
+  margin-top: 0.65rem;
+  overflow-x: auto;
+  border: 1px solid var(--cream-border);
+  border-radius: 0.75rem;
+  background: #ffffff;
+}
+.docs-req-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.82rem;
+  text-align: left;
+}
+.docs-req-table thead tr {
+  background: var(--maroon);
+  color: var(--gold-light);
+}
+.docs-req-table th {
+  padding: 0.6rem 0.75rem;
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.docs-req-table td {
+  padding: 0.58rem 0.75rem;
+  border-top: 1px solid #ece3c8;
+  color: #1e293b;
+  vertical-align: middle;
+  line-height: 1.4;
+}
+.docs-req-table .col-center {
+  text-align: center;
+}
+.docs-req-table tr.docs-sec-row td {
+  background: #fdf6dc;
+  color: var(--maroon);
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 0.45rem 0.75rem;
+}
+.docs-req-name {
+  font-weight: 600;
+  color: #0f172a;
+}
+.docs-req-where {
+  font-size: 0.78rem;
+  color: #475569;
+}
+.req-pill-yes {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+  font-size: 0.76rem;
+  font-weight: 800;
+  white-space: nowrap;
+  line-height: 1.2;
+}
+.req-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.45rem;
+  height: 1.45rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 900;
+  line-height: 1;
+}
+.req-badge-yes {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+.req-badge-no {
+  background: #fee2e2;
+  color: #b91c1c;
+  border: 1px solid #fca5a5;
+}
+.docs-req-notes {
+  padding: 0.55rem 0.8rem;
+  background: #fffbeb;
+  border-top: 1px solid var(--cream-border);
+  font-size: 0.78rem;
+  color: #78350f;
+  line-height: 1.45;
+}
+
+html[data-theme="dark"] .phone-prefix-badge {
+  background: #27231a;
+  border-color: #334155;
+  color: var(--gold-light);
+}
+html[data-theme="dark"] .docs-table-wrap {
+  background: #0f172a;
+  border-color: #334155;
+}
+html[data-theme="dark"] .docs-req-table td {
+  border-top-color: #1e293b;
+  color: #e2e8f0;
+}
+html[data-theme="dark"] .docs-req-table tr.docs-sec-row td {
+  background: #1e293b;
+  color: var(--gold-light);
+}
+html[data-theme="dark"] .docs-req-name {
+  color: #f8fafc;
+}
+html[data-theme="dark"] .docs-req-where {
+  color: #cbd5e1;
+}
+html[data-theme="dark"] .docs-req-notes {
+  background: #1e293b;
+  border-top-color: #334155;
+  color: #fde68a;
+}

@@ -1,9 +1,12 @@
-"""Staff authentication, revocable active sessions, and login history tracking."""
+"""Staff authentication, SHA-256 hashed revocable sessions, brute-force lockout, and login history."""
 
 from __future__ import annotations
 
+import hashlib
+import re
 import secrets
 import sqlite3
+from datetime import datetime, timedelta
 from typing import Any
 
 from fastapi import Request
@@ -15,27 +18,40 @@ from app.utils import now_str
 
 SESSION_COOKIE = "serbisyoq_session"
 SESSION_MAX_AGE = 12 * 60 * 60  # 12 hours
+MAX_FAILED_ATTEMPTS = 5
+LOCKOUT_MINUTES = 15
+_SHA256_HEX_RE = re.compile(r"^[0-9a-f]{64}$")
 
 _serializer = URLSafeTimedSerializer(settings.secret_key, salt="serbisyoq-staff-session")
 
 
+def _hash_session_token(raw_or_hashed: str) -> str:
+    """Return SHA-256 hex digest of a raw session token (idempotent if already a 64-char hex hash)."""
+    if _SHA256_HEX_RE.match(raw_or_hashed):
+        return raw_or_hashed
+    return hashlib.sha256(raw_or_hashed.encode("utf-8")).hexdigest()
+
+
 def create_staff_session(user: dict[str, Any], request: Request) -> str:
-    session_token = secrets.token_urlsafe(24)
+    raw_sid = secrets.token_urlsafe(24)
+    token_hash = _hash_session_token(raw_sid)
     ip_addr = (request.client.host if request.client else "") or "127.0.0.1"
     ua = request.headers.get("user-agent", "")[:180]
-    now = now_str()
+    now_dt = datetime.now()
+    now = now_dt.strftime("%Y-%m-%d %H:%M:%S")
+    expires_at = (now_dt + timedelta(seconds=SESSION_MAX_AGE)).strftime("%Y-%m-%d %H:%M:%S")
 
     with get_conn() as conn:
         conn.execute(
             """INSERT INTO staff_sessions
-                   (session_token, staff_id, ip_address, user_agent, created_at, last_seen_at, is_revoked)
-               VALUES (?, ?, ?, ?, ?, ?, 0)""",
-            (session_token, user["id"], ip_addr, ua, now, now),
+                   (session_token, staff_id, ip_address, user_agent, created_at, last_seen_at, expires_at, is_revoked)
+               VALUES (?, ?, ?, ?, ?, ?, ?, 0)""",
+            (token_hash, user["id"], ip_addr, ua, now, now, expires_at),
         )
 
     return _serializer.dumps(
         {
-            "sid": session_token,
+            "sid": raw_sid,
             "id": user["id"],
             "username": user["username"],
         }
@@ -64,17 +80,27 @@ def get_current_staff(request: Request) -> dict[str, Any] | None:
     if not isinstance(payload, dict) or "id" not in payload:
         return None
 
-    sid = payload.get("sid")
+    raw_sid = payload.get("sid")
+    token_hash = _hash_session_token(raw_sid) if raw_sid else ""
+    now = now_str()
+
     with get_conn() as conn:
-        if sid:
+        if token_hash:
             sess = conn.execute(
-                "SELECT is_revoked FROM staff_sessions WHERE session_token = ?", (sid,)
+                "SELECT is_revoked, expires_at FROM staff_sessions WHERE session_token IN (?, ?)",
+                (token_hash, raw_sid),
             ).fetchone()
             if sess is None or sess["is_revoked"]:
                 return None
+            if sess["expires_at"] and sess["expires_at"] < now:
+                conn.execute(
+                    "UPDATE staff_sessions SET is_revoked = 1 WHERE session_token IN (?, ?)",
+                    (token_hash, raw_sid),
+                )
+                return None
             conn.execute(
-                "UPDATE staff_sessions SET last_seen_at = ? WHERE session_token = ?",
-                (now_str(), sid),
+                "UPDATE staff_sessions SET last_seen_at = ? WHERE session_token IN (?, ?)",
+                (now, token_hash, raw_sid),
             )
 
         user_row = conn.execute(
@@ -88,14 +114,16 @@ def get_current_staff(request: Request) -> dict[str, Any] | None:
         if user_row is None or not user_row["is_active"]:
             return None
         user_dict = dict(user_row)
-        user_dict["sid"] = sid
+        user_dict["sid"] = token_hash
         return user_dict
 
 
 def revoke_session(session_token: str) -> None:
+    token_hash = _hash_session_token(session_token)
     with get_conn() as conn:
         conn.execute(
-            "UPDATE staff_sessions SET is_revoked = 1 WHERE session_token = ?", (session_token,)
+            "UPDATE staff_sessions SET is_revoked = 1 WHERE session_token IN (?, ?)",
+            (token_hash, session_token),
         )
 
 
@@ -107,10 +135,15 @@ def revoke_all_user_sessions(staff_id: int) -> None:
 
 
 def count_active_sessions_for_user(staff_id: int) -> int:
+    now = now_str()
     with get_conn() as conn:
         row = conn.execute(
-            "SELECT COUNT(*) AS cnt FROM staff_sessions WHERE staff_id = ? AND is_revoked = 0",
-            (staff_id,),
+            """SELECT COUNT(*) AS cnt
+               FROM staff_sessions
+               WHERE staff_id = ?
+                 AND is_revoked = 0
+                 AND (expires_at IS NULL OR expires_at >= ?)""",
+            (staff_id, now),
         ).fetchone()
     return int(row["cnt"]) if row else 0
 
@@ -142,13 +175,36 @@ def is_admin(staff: dict[str, Any] | None) -> bool:
 
 def authenticate_staff(conn: sqlite3.Connection, username: str, password: str) -> dict[str, Any] | None:
     row = conn.execute(
-        """SELECT id, username, full_name, role, assigned_counter_id, password_hash, is_active
+        """SELECT id, username, full_name, role, assigned_counter_id, password_hash,
+                  is_active, COALESCE(failed_attempts, 0) AS failed_attempts, locked_until
            FROM staff_users
            WHERE username = ?""",
         (username.strip(),),
     ).fetchone()
     if row is None or not row["is_active"]:
         return None
-    if not verify_password(password, row["password_hash"]):
+
+    now_dt = datetime.now()
+    now_iso = now_dt.strftime("%Y-%m-%d %H:%M:%S")
+    if row["locked_until"] and str(row["locked_until"]) > now_iso:
         return None
+
+    if not verify_password(password, row["password_hash"]):
+        next_attempts = int(row["failed_attempts"]) + 1
+        locked_until = (
+            (now_dt + timedelta(minutes=LOCKOUT_MINUTES)).strftime("%Y-%m-%d %H:%M:%S")
+            if next_attempts >= MAX_FAILED_ATTEMPTS
+            else None
+        )
+        conn.execute(
+            "UPDATE staff_users SET failed_attempts = ?, locked_until = ? WHERE id = ?",
+            (next_attempts, locked_until, row["id"]),
+        )
+        return None
+
+    if row["failed_attempts"] or row["locked_until"]:
+        conn.execute(
+            "UPDATE staff_users SET failed_attempts = 0, locked_until = NULL WHERE id = ?",
+            (row["id"],),
+        )
     return dict(row)

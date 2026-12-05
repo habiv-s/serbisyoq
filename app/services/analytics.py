@@ -10,9 +10,9 @@ import pandas as pd
 import polars as pl
 
 from app.db import get_conn
-from app.utils import normalize_ph_phone
+from app.validators import sanitize_spreadsheet_cell
 
-E164_PH_RE = re.compile(r"^\+639\d{9}$")
+E164_PH_PATTERN = r"^\+639\d{9}$"
 
 EMPTY_SCHEMA = {
     "id": pl.Utf8,
@@ -61,8 +61,16 @@ def resolve_date_range(
         e = f"{yr}-12-31"
         label = f"Year {yr}"
     elif p == "custom" and start_date and end_date:
-        s, e = start_date, end_date
-        label = f"Custom ({s} to {e})"
+        try:
+            d0 = date.fromisoformat(start_date.strip())
+            d1 = date.fromisoformat(end_date.strip())
+            if d0 > d1:
+                d0, d1 = d1, d0
+            s, e = d0.isoformat(), d1.isoformat()
+            label = f"Custom ({s} to {e})"
+        except ValueError:
+            s = e = today.isoformat()
+            label = f"Daily ({s})"
     else:
         s, e = "2000-01-01", "2099-12-31"
         label = "All Records"
@@ -99,12 +107,12 @@ def fetch_tickets_df(
             qt.queue_date,
             sc.code AS category_code,
             sc.name AS category_name,
-            qt.applicant_name,
-            COALESCE(qt.date_of_birth, '') AS date_of_birth,
-            qt.phone_number,
-            qt.email,
-            qt.barangay,
-            qt.city,
+            COALESCE(a.full_name, qt.applicant_name) AS applicant_name,
+            COALESCE(a.date_of_birth, qt.date_of_birth, '') AS date_of_birth,
+            COALESCE(a.phone_e164, qt.phone_number) AS phone_number,
+            COALESCE(a.email, qt.email) AS email,
+            COALESCE(a.barangay, qt.barangay) AS barangay,
+            COALESCE(a.city, qt.city) AS city,
             qt.purpose_notes,
             qt.cancel_reason,
             qt.processing_seconds,
@@ -113,6 +121,7 @@ def fetch_tickets_df(
             qt.called_at,
             qt.completed_at
         FROM queue_tickets qt
+        LEFT JOIN applicants a ON a.id = qt.applicant_id
         JOIN service_categories sc ON sc.id = qt.category_id
         WHERE {where_sql}
         ORDER BY qt.created_at DESC, qt.rowid DESC
@@ -128,16 +137,20 @@ def clean_tickets_df(df: pl.DataFrame, *, deduplicate: bool = False) -> pl.DataF
     if df.is_empty():
         return df
 
+    raw_phone = pl.col("phone_number").cast(pl.Utf8).fill_null("").str.replace_all(r"[^\d+]", "")
+    normalized_phone = (
+        pl.when(raw_phone.str.starts_with("09") & (raw_phone.str.len_chars() == 11))
+        .then(pl.concat_str([pl.lit("+63"), raw_phone.str.slice(1)]))
+        .when(raw_phone.str.starts_with("639") & (raw_phone.str.len_chars() == 12))
+        .then(pl.concat_str([pl.lit("+"), raw_phone]))
+        .otherwise(raw_phone)
+    )
+
     cleaned = df.with_columns(
         pl.col("applicant_name").cast(pl.Utf8).str.strip_chars().alias("applicant_name"),
-        pl.col("phone_number")
-        .cast(pl.Utf8)
-        .map_elements(normalize_ph_phone, return_dtype=pl.Utf8)
-        .alias("phone_number"),
+        normalized_phone.alias("phone_number"),
     ).with_columns(
-        pl.col("phone_number")
-        .map_elements(lambda p: bool(E164_PH_RE.match(p or "")), return_dtype=pl.Boolean)
-        .alias("is_valid_phone")
+        pl.col("phone_number").str.contains(E164_PH_PATTERN).fill_null(False).alias("is_valid_phone")
     )
 
     if deduplicate:
@@ -331,8 +344,29 @@ def compute_operational_metrics(df: pl.DataFrame) -> dict:
     }
 
 
+def _sanitize_export_df(df: pl.DataFrame) -> pl.DataFrame:
+    if df.is_empty():
+        return df
+    str_cols = [name for name, dtype in df.schema.items() if dtype == pl.Utf8]
+    if not str_cols:
+        return df
+    return df.with_columns(
+        [
+            pl.when(pl.col(c).str.starts_with("=") | pl.col(c).str.starts_with("+") | pl.col(c).str.starts_with("-") | pl.col(c).str.starts_with("@"))
+            .then(
+                pl.when(pl.col(c).str.contains(E164_PH_PATTERN))
+                .then(pl.col(c))
+                .otherwise(pl.concat_str([pl.lit("'"), pl.col(c)]))
+            )
+            .otherwise(pl.col(c))
+            .alias(c)
+            for c in str_cols
+        ]
+    )
+
+
 def generate_dole_csv_bytes(df: pl.DataFrame) -> bytes:
-    return df.write_csv().encode("utf-8")
+    return _sanitize_export_df(df).write_csv().encode("utf-8")
 
 
 def generate_dole_excel_bytes(df: pl.DataFrame) -> bytes:
@@ -350,7 +384,11 @@ def generate_dole_excel_bytes(df: pl.DataFrame) -> bytes:
         ]
     )
     by_category_df = pd.DataFrame(metrics["by_category"])
-    raw_df = pd.DataFrame(df.to_dicts())
+    safe_rows = [
+        {k: (v if k == "phone_number" and isinstance(v, str) and v.startswith("+639") else sanitize_spreadsheet_cell(v)) for k, v in row.items()}
+        for row in df.to_dicts()
+    ]
+    raw_df = pd.DataFrame(safe_rows)
 
     buf = io.BytesIO()
     with pd.ExcelWriter(buf, engine="openpyxl") as writer:

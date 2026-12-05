@@ -57,6 +57,7 @@ from app.services.audit import (
     get_system_preferences,
     list_archived_years,
     list_audit_logs,
+    log_pii_access,
     log_staff_action,
     update_system_preferences,
 )
@@ -342,6 +343,14 @@ def admin_dashboard(
             cand = queue_engine.get_ticket_details(detail_ticket.strip())
             if cand and (admin_flag or cand["ticket"].get("counter_id") == selected_counter_id):
                 inspected_ticket = cand
+                t_obj = cand["ticket"]
+                log_pii_access(
+                    staff,
+                    "VIEW_DETAILS",
+                    applicant_id=t_obj.get("applicant_id"),
+                    ticket_id=t_obj.get("id"),
+                    ip_address=(request.client.host if request.client else "") or "127.0.0.1",
+                )
 
     # Analytics & Reports context
     metrics = None
@@ -1361,6 +1370,14 @@ def admin_export_dole_report(
     )
     cleaned = clean_tickets_df(raw)
     fmt = format.lower()
+    export_access_type = (
+        "EXPORT_CSV" if fmt == "csv" else ("EXPORT_PDF" if fmt == "pdf" else "EXPORT_XLSX")
+    )
+    log_pii_access(
+        staff,
+        export_access_type,
+        ip_address=(request.client.host if request.client else "") or "127.0.0.1",
+    )
     log_staff_action(staff, "EXPORT_REPORT", fmt.upper(), f"Period={period_label}, Rows={cleaned.height}")
 
     if fmt == "csv":
