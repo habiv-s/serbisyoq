@@ -318,17 +318,7 @@
         </div>
 
         <!-- Action Row -->
-        <div class="flex-between" style="padding-top: 0.35rem;">
-          <button
-            type="button"
-            class="btn-cancel-x"
-            title="Cancel (Missing Documents)"
-            onclick="document.getElementById('cancel-form-dialog').showModal()"
-          >
-            <span class="x-glyph">&times;</span>
-            <span class="x-label">Cancel</span>
-          </button>
-
+        <div class="flex-row" style="justify-content: flex-end; padding-top: 0.35rem;">
           <button type="submit" class="btn btn-maroon" {% if not categories %}disabled style="opacity: 0.5; cursor: not-allowed;"{% endif %}>
             Review Application &rarr;
           </button>
