@@ -3,6 +3,7 @@
 {% block title %}
   {% if is_admin_user %}SerbisyoQ Supervisor Dashboard — PESO{% else %}SerbisyoQ Counter Staff Dashboard{% endif %}
 {% endblock %}
+{% block body_class %}sidebar-collapsed{% endblock %}
 {% block theme %}{{ prefs.appearance or 'light' }}{% endblock %}
 {% block sound_enabled %}{{ '1' if prefs.sound_enabled else '0' }}{% endblock %}
 {% block date_format %}{{ prefs.date_format or 'YYYY-MM-DD' }}{% endblock %}
@@ -25,29 +26,29 @@
       <nav class="admin-nav">
         {% if is_admin_user %}
         <a href="/admin?tab=supervisor" class="admin-nav-link {% if active_tab == 'supervisor' %}active{% endif %}">
-          1. Supervisor Dashboard
+          Supervisor Dashboard
         </a>
         <a href="/admin?tab=queue" class="admin-nav-link {% if active_tab == 'queue' %}active{% endif %}">
-          2. Queue Management
+          Queue Management
         </a>
         <a href="/admin?tab=analytics" class="admin-nav-link {% if active_tab == 'analytics' %}active{% endif %}">
-          3. Analytics &amp; Reports
+          Analytics &amp; Reports
         </a>
         <a href="/admin?tab=display" class="admin-nav-link {% if active_tab == 'display' %}active{% endif %}">
-          4. Live Display Settings
+          Live Display Settings
         </a>
         <a href="/admin?tab=services" class="admin-nav-link {% if active_tab == 'services' %}active{% endif %}">
-          5. Application Settings
+          Application Settings
         </a>
         <a href="/admin?tab=general" class="admin-nav-link {% if active_tab == 'general' %}active{% endif %}">
-          6. General Settings
+          General Settings
         </a>
         {% else %}
         <a href="/admin?tab=queue" class="admin-nav-link {% if active_tab == 'queue' %}active{% endif %}">
-          1. Counter Queue Management
+          Counter Queue Management
         </a>
         <a href="/admin?tab=analytics" class="admin-nav-link {% if active_tab == 'analytics' %}active{% endif %}">
-          2. Analytics &amp; Reports
+          Analytics &amp; Reports
         </a>
         {% endif %}
       </nav>
@@ -76,7 +77,6 @@
         <div>
           <h1 style="font-size: 1.25rem;">
             {% if is_admin_user %}
-              SerbisyoQ Supervisor —
               {% if active_tab == 'supervisor' %}Counters, Service Assignment &amp; Staff
               {% elif active_tab == 'queue' %}Queue Management
               {% elif active_tab == 'analytics' %}Analytics &amp; Reports
@@ -84,7 +84,6 @@
               {% elif active_tab == 'services' %}Application Settings
               {% else %}General Settings{% endif %}
             {% else %}
-              Counter {{ staff.counter_number or '—' }} Staff Dashboard —
               {% if active_tab == 'analytics' %}Analytics &amp; Reports{% else %}Assigned Queue{% endif %}
             {% endif %}
           </h1>

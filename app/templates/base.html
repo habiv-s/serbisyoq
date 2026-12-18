@@ -7,6 +7,7 @@
     <link rel="stylesheet" href="/static/css/app.css?v={{ static_ver('css/app.css') }}" />
   </head>
   <body
+    class="{% block body_class %}{% endblock %}"
     data-ws-rooms="{% block ws_rooms %}{% endblock %}"
     data-watch-ticket="{% block watch_ticket %}{% endblock %}"
     data-is-monitor="{% block is_monitor %}0{% endblock %}"

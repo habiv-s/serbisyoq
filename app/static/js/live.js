@@ -109,15 +109,12 @@
     document.addEventListener("fullscreenchange", syncFsLabel);
   }
 
-  // Sidebar collapse toggle
+  // Sidebar collapse toggle (collapsed by default; opens only when menu button is clicked)
   const sidebarBtn = document.getElementById("sidebar-toggle-btn");
   if (sidebarBtn) {
-    if (localStorage.getItem("sq_sidebar_collapsed") === "1") {
-      document.body.classList.add("sidebar-collapsed");
-    }
+    document.body.classList.add("sidebar-collapsed");
     sidebarBtn.addEventListener("click", () => {
-      const collapsed = document.body.classList.toggle("sidebar-collapsed");
-      localStorage.setItem("sq_sidebar_collapsed", collapsed ? "1" : "0");
+      document.body.classList.toggle("sidebar-collapsed");
     });
   }
 
