@@ -22,6 +22,8 @@ CREATE TABLE IF NOT EXISTS applicants (
     street          TEXT    NOT NULL CHECK (length(trim(street)) BETWEEN 2 AND 100),
     barangay        TEXT    NOT NULL CHECK (length(trim(barangay)) BETWEEN 2 AND 80),
     city            TEXT    NOT NULL CHECK (length(trim(city)) BETWEEN 2 AND 80),
+    province        TEXT    NOT NULL DEFAULT '',
+    country         TEXT    NOT NULL DEFAULT 'Philippines',
     privacy_consent INTEGER NOT NULL DEFAULT 1 CHECK (privacy_consent IN (0, 1)),
     created_at      TEXT    NOT NULL
 );
@@ -94,6 +96,8 @@ CREATE TABLE IF NOT EXISTS queue_tickets (
     street             TEXT    NOT NULL DEFAULT '',
     barangay           TEXT    NOT NULL DEFAULT '',
     city               TEXT    NOT NULL DEFAULT '',
+    province           TEXT    NOT NULL DEFAULT '',
+    country            TEXT    NOT NULL DEFAULT 'Philippines',
     purpose_notes      TEXT    NOT NULL DEFAULT '',
     cancel_reason      TEXT    NOT NULL DEFAULT '',             -- required when voided/cancelled by staff
     processing_seconds INTEGER CHECK (processing_seconds IS NULL OR processing_seconds >= 0),

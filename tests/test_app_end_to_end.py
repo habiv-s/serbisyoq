@@ -44,6 +44,18 @@ def test_end_to_end_portal_queue_and_exports(client: TestClient):
     idx_address = empty_form.text.index("2. Complete Address")
     idx_purpose = empty_form.text.index("3. Purpose of Visit")
     assert idx_details < idx_address < idx_purpose
+    assert 'id="ph-address-cascade"' in empty_form.text
+    assert 'id="addr-country"' in empty_form.text
+    assert 'id="addr-province"' in empty_form.text
+    assert 'id="addr-city"' in empty_form.text
+    assert 'id="addr-barangay"' in empty_form.text
+    loc_res = client.get("/static/data/ph_locations.json")
+    assert loc_res.status_code == 200
+    loc_json = loc_res.json()
+    assert "Philippines" in loc_json
+    assert "Cavite" in loc_json["Philippines"]
+    assert "Carmona" in loc_json["Philippines"]["Cavite"]
+    assert "Maduya" in loc_json["Philippines"]["Cavite"]["Carmona"]
 
     # Supervisor logs in and adds Counter 1 with R, P, K, O services checked
     login = _login_supervisor(client)
@@ -61,8 +73,10 @@ def test_end_to_end_portal_queue_and_exports(client: TestClient):
             "email": "juan.delacruz@gmail.com",
             "address_line": "Blk 4 Lot 12",
             "street": "J.M. Loyola St.",
-            "barangay": "Brgy. Maduya",
+            "barangay": "Maduya",
             "city": "Carmona",
+            "province": "Cavite",
+            "country": "Philippines",
             "purpose_choice": "OTHERS",
             "other_purpose_text": "Applying for DOLE-SPES student summer job",
         },
@@ -81,8 +95,10 @@ def test_end_to_end_portal_queue_and_exports(client: TestClient):
             "email": "juan.delacruz@gmail.com",
             "address_line": "Blk 4 Lot 12",
             "street": "J.M. Loyola St.",
-            "barangay": "Brgy. Maduya",
+            "barangay": "Maduya",
             "city": "Carmona",
+            "province": "Cavite",
+            "country": "Philippines",
             "purpose_notes": "Applying for DOLE-SPES student summer job",
         },
         follow_redirects=True,
@@ -138,7 +154,7 @@ def test_end_to_end_portal_queue_and_exports(client: TestClient):
 
     detail_page = client.get("/admin?tab=queue&status=ALL&detail_ticket=P-001")
     assert detail_page.status_code == 200
-    assert "Brgy. Maduya" in detail_page.text
+    assert "Maduya, Carmona, Cavite, Philippines" in detail_page.text
 
     done_portal = client.get("/portal?ticket=P-001")
     assert "Thank You for Visiting City PESO Carmona!" in done_portal.text

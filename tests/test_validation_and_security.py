@@ -70,10 +70,14 @@ def test_strict_application_form_format_validation_and_confirm_guard(client: Tes
     assert bad_name.status_code == 400
     assert "capital letter" in bad_name.text or "Full Name" in bad_name.text
 
-    # 5. Reject numeric-only city
+    # 5. Reject numeric-only city or province
     bad_city = client.post("/portal/review", data={**base_valid, "city": "12345"})
     assert bad_city.status_code == 400
     assert "City" in bad_city.text
+
+    bad_prov = client.post("/portal/review", data={**base_valid, "province": "12345"})
+    assert bad_prov.status_code == 400
+    assert "Province" in bad_prov.text
 
     # 6. Direct POST to /portal/confirm cannot bypass format validation
     bypass = client.post(
