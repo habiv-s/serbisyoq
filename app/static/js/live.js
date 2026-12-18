@@ -109,6 +109,23 @@
     document.addEventListener("fullscreenchange", syncFsLabel);
   }
 
+  // Login password visibility toggle
+  const togglePwdBtn = document.getElementById("toggle-password-btn");
+  const loginPwdInput = document.getElementById("login-password");
+  if (togglePwdBtn && loginPwdInput) {
+    const eyeOpen = document.getElementById("eye-open-icon");
+    const eyeClosed = document.getElementById("eye-closed-icon");
+    togglePwdBtn.addEventListener("click", () => {
+      const showing = loginPwdInput.type === "password";
+      loginPwdInput.type = showing ? "text" : "password";
+      togglePwdBtn.setAttribute("aria-label", showing ? "Hide password" : "Show password");
+      togglePwdBtn.setAttribute("title", showing ? "Hide password" : "Show password");
+      togglePwdBtn.setAttribute("aria-pressed", showing ? "true" : "false");
+      if (eyeOpen) eyeOpen.style.display = showing ? "none" : "block";
+      if (eyeClosed) eyeClosed.style.display = showing ? "block" : "none";
+    });
+  }
+
   // Sidebar collapse toggle (collapsed by default; opens only when menu button is clicked)
   const sidebarBtn = document.getElementById("sidebar-toggle-btn");
   if (sidebarBtn) {
