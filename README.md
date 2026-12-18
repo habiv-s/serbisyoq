@@ -2,7 +2,7 @@
 
 > **Disclaimer:** SerbisyoQ is an academic prototype developed as a Data Structures and Algorithms (DSA) final project. It is not an official system of any LGU or PESO office. Do not enter real personal information into a development deployment.
 
-**SerbisyoQ** is a full-Python digital queue management, real-time display, and DOLE compliance reporting system modeled after the **Office of the City Public Employment Service Manager (PESO) – Carmona, Cavite Citizen's Charter (2026)**.
+**SerbisyoQ** is a full-Python digital queue management, real-time display, and DOLE compliance reporting system modeled after the **Public Employment Service Office (PESO) Citizen's Charter (2026)**.
 
 ---
 
@@ -34,7 +34,7 @@ python -m venv .venv
 
 ### 3. Open in Browser
 - **Public Ticketing Portal:** `http://127.0.0.1:8000/portal`
-  - **Tab 1 (`Application Form`):** Welcome screen → Application Form (Name, Date of Birth, Contact Number, Complete Address, Email, 9 Carmona PESO External Services + `Others:` with Automatic Categorizer) → Finalizing Confirmation (with Citizen's Charter documentary requirements & hover-expanding `× Cancel` button) → Ticket Showcase & Completed Thank-You screen.
+  - **Tab 1 (`Application Form`):** Welcome screen → Application Form (Name, Date of Birth, Contact Number, Complete Address, Email, 9 PESO External Services + `Others:` with Automatic Categorizer) → Finalizing Confirmation (with Citizen's Charter documentary requirements & hover-expanding `× Cancel` button) → Ticket Showcase & Completed Thank-You screen.
   - **Tab 2 (`Search Queue Number`):** Identifies the user's ticket letter and live position in line.
 - **Public TV Lobby Monitor:** `http://127.0.0.1:8000/monitor`
   - Live Announcement bar, cascading images/videos stage, and 4 alternating Maroon & Forest Green queue cards.
