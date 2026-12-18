@@ -76,7 +76,9 @@ def portal_home(
                 "address_line": "",
                 "street": "",
                 "barangay": "",
-                "city": "Carmona",
+                "city": "",
+                "province": "",
+                "country": "Philippines",
                 "purpose_choice": selectable[0]["code"] if selectable else "OTHERS",
                 "other_purpose_text": "",
             },
@@ -94,7 +96,9 @@ def portal_review_submission(
     address_line: str = Form(""),
     street: str = Form(""),
     barangay: str = Form(""),
-    city: str = Form("Carmona"),
+    city: str = Form(""),
+    province: str = Form(""),
+    country: str = Form("Philippines"),
     purpose_choice: str = Form(""),
     other_purpose_text: str = Form(""),
 ) -> HTMLResponse:
@@ -111,6 +115,8 @@ def portal_review_submission(
         "street": street.strip(),
         "barangay": barangay.strip(),
         "city": city.strip(),
+        "province": province.strip(),
+        "country": country.strip() or "Philippines",
         "purpose_choice": purpose_choice.strip().upper(),
         "other_purpose_text": other_purpose_text.strip(),
     }
@@ -179,6 +185,8 @@ def portal_confirm_generate(
     street: str = Form(...),
     barangay: str = Form(...),
     city: str = Form(...),
+    province: str = Form(""),
+    country: str = Form("Philippines"),
     purpose_notes: str = Form(""),
 ) -> RedirectResponse:
     try:
@@ -192,6 +200,8 @@ def portal_confirm_generate(
             street=street,
             barangay=barangay,
             city=city,
+            province=province,
+            country=country,
             purpose_notes=purpose_notes,
         )
     except ValueError as exc:

@@ -202,10 +202,44 @@
           </div>
         </div>
 
-        <!-- Section 2: Complete Address -->
-        <div class="portal-section-box">
+        <!-- Section 2: Complete Address (Cascading Country -> Province -> City -> Barangay) -->
+        <div
+          id="ph-address-cascade"
+          class="portal-section-box"
+          data-locations-url="/static/data/ph_locations.json?v={{ static_ver('data/ph_locations.json') }}"
+          data-initial-country="{{ form_values.country or 'Philippines' }}"
+          data-initial-province="{{ form_values.province }}"
+          data-initial-city="{{ form_values.city }}"
+          data-initial-barangay="{{ form_values.barangay }}"
+        >
           <div class="portal-section-heading">2. Complete Address</div>
           <div class="grid-2">
+            <div>
+              <label class="field-label" for="addr-country">Country</label>
+              <select id="addr-country" name="country" required class="input">
+                <option value="{{ form_values.country or 'Philippines' }}" selected>
+                  {{ form_values.country or 'Philippines' }}
+                </option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="addr-province">Province</label>
+              <select id="addr-province" name="province" required class="input" disabled>
+                <option value="">Loading provinces...</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="addr-city">City / Municipality</label>
+              <select id="addr-city" name="city" required class="input" disabled>
+                <option value="">Select Province first</option>
+              </select>
+            </div>
+            <div>
+              <label class="field-label" for="addr-barangay">Barangay</label>
+              <select id="addr-barangay" name="barangay" required class="input" disabled>
+                <option value="">Select City / Municipality first</option>
+              </select>
+            </div>
             <div>
               <label class="field-label">House / Unit / Block &amp; Lot</label>
               <input
@@ -233,36 +267,6 @@
                 title="2–100 characters"
                 value="{{ form_values.street }}"
                 placeholder="e.g. J.M. Loyola Street"
-                class="input"
-              />
-            </div>
-            <div>
-              <label class="field-label">Barangay</label>
-              <input
-                type="text"
-                name="barangay"
-                required
-                minlength="2"
-                maxlength="80"
-                pattern="[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9\s#.,'()/&amp;\-]{1,79}"
-                title="2–80 characters"
-                value="{{ form_values.barangay }}"
-                placeholder="e.g. Brgy. Maduya"
-                class="input"
-              />
-            </div>
-            <div>
-              <label class="field-label">City / Municipality</label>
-              <input
-                type="text"
-                name="city"
-                required
-                minlength="2"
-                maxlength="80"
-                pattern="[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ\s.,'()\-]{1,79}"
-                title="2–80 letters"
-                value="{{ form_values.city }}"
-                placeholder="e.g. Carmona"
                 class="input"
               />
             </div>

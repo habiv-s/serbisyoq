@@ -247,7 +247,7 @@
             </td>
             <td>
               <div style="font-weight: 700;">{{ r.applicant_name }}</div>
-              <div style="font-size: 0.74rem; color: #64748b;">{{ r.barangay }} {{ r.city }}</div>
+              <div style="font-size: 0.74rem; color: #64748b;">{{ [r.barangay, r.city, r.province] | select | join(', ') }}</div>
             </td>
             <td style="font-size: 0.82rem;">{{ r.category_name }}</td>
             <td><span class="status-badge status-{{ r.status }}">{{ r.status }}</span></td>

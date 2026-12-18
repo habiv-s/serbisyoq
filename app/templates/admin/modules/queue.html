@@ -32,7 +32,7 @@
       </div>
       <div style="grid-column: 1 / -1;">
         <strong>Address:</strong>
-        {{ [dt.address_line, dt.street, dt.barangay, dt.city] | select | join(', ') or '—' }}
+        {{ [dt.address_line, dt.street, dt.barangay, dt.city, dt.province, dt.country] | select | join(', ') or '—' }}
       </div>
       {% if dt.purpose_notes %}
       <div style="grid-column: 1 / -1;">

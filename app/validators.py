@@ -13,7 +13,7 @@ PHONE_ALLOWED_CHARS_RE = re.compile(r"^[\d+\s\-()]+$")
 PHONE_E164_INPUT_RE = re.compile(r"^(\+639|639|09|9)\d{9}$")
 EMAIL_RE = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$")
 ADDR_LINE_RE = re.compile(r"^[A-Za-zÀ-ÿ0-9#][A-Za-zÀ-ÿ0-9\s#.,'()/&\-]{0,119}$")
-STREET_BRGY_RE = re.compile(r"^[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9\s#.,'()/&\-]{1,99}$")
+STREET_BRGY_RE = re.compile(r"^[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9\s#.,'()/&*\-]{1,99}$")
 CITY_RE = re.compile(r"^[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ\s.,'()\-]{1,79}$")
 CODE_RE = re.compile(r"^[A-Z0-9_]{1,16}$")
 DANGEROUS_NOTES_RE = re.compile(r"[<>]")
@@ -42,6 +42,8 @@ class ApplicationFormPayload(BaseModel):
     street: str = Field(..., min_length=2, max_length=100)
     barangay: str = Field(..., min_length=2, max_length=80)
     city: str = Field(..., min_length=2, max_length=80)
+    province: str = Field(default="", max_length=80)
+    country: str = Field(default="Philippines", max_length=60)
     purpose_choice: str = Field(default="O")
     other_purpose_text: str = Field(default="", max_length=200)
 
@@ -150,6 +152,26 @@ class ApplicationFormPayload(BaseModel):
         cleaned = _collapse_spaces(v)
         if not CITY_RE.match(cleaned):
             raise ValueError("City / Municipality must be 2–80 letters.")
+        return cleaned
+
+    @field_validator("province")
+    @classmethod
+    def validate_province(cls, v: str) -> str:
+        cleaned = _collapse_spaces(v)
+        if not cleaned:
+            return ""
+        if not CITY_RE.match(cleaned):
+            raise ValueError("Province must be 2–80 valid characters.")
+        return cleaned
+
+    @field_validator("country")
+    @classmethod
+    def validate_country(cls, v: str) -> str:
+        cleaned = _collapse_spaces(v)
+        if not cleaned:
+            return "Philippines"
+        if not CITY_RE.match(cleaned):
+            raise ValueError("Country must be 2–60 valid characters.")
         return cleaned
 
     @field_validator("purpose_choice")

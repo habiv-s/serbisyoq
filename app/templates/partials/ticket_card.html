@@ -1,5 +1,5 @@
 {% set ticket = details.ticket %}
-{% set full_address = [ticket.address_line, ticket.street, ticket.barangay, ticket.city] | select | join(', ') %}
+{% set full_address = [ticket.address_line, ticket.street, ticket.barangay, ticket.city, ticket.province, ticket.country] | select | join(', ') %}
 
 {% if ticket.status == 'COMPLETED' %}
 <div class="thankyou-banner">

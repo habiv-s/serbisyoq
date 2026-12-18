@@ -205,6 +205,114 @@
     syncPurpose();
   }
 
+  // Cascading Philippine Address Dropdown (Country -> Province -> City/Municipality -> Barangay)
+  const addressCascade = document.getElementById("ph-address-cascade");
+  if (addressCascade) {
+    const countrySelect = document.getElementById("addr-country");
+    const provinceSelect = document.getElementById("addr-province");
+    const citySelect = document.getElementById("addr-city");
+    const barangaySelect = document.getElementById("addr-barangay");
+
+    const populateOptions = (selectEl, items, placeholder, selectedValue) => {
+      const prev = selectedValue || "";
+      selectEl.innerHTML = "";
+      if (placeholder !== null) {
+        const phOpt = document.createElement("option");
+        phOpt.value = "";
+        phOpt.textContent = placeholder;
+        selectEl.appendChild(phOpt);
+      }
+      let matched = "";
+      items.forEach((item) => {
+        const opt = document.createElement("option");
+        opt.value = item;
+        opt.textContent = item;
+        if (prev && item.toLowerCase() === prev.toLowerCase()) {
+          opt.selected = true;
+          matched = item;
+        }
+        selectEl.appendChild(opt);
+      });
+      selectEl.disabled = items.length === 0;
+      if (matched) selectEl.value = matched;
+      return matched;
+    };
+
+    const locationsUrl = addressCascade.dataset.locationsUrl || "/static/data/ph_locations.json";
+    fetch(locationsUrl)
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to load address directory");
+        return res.json();
+      })
+      .then((locations) => {
+        const countries = Object.keys(locations);
+        const initCountry = addressCascade.dataset.initialCountry || "Philippines";
+        const initProvince = addressCascade.dataset.initialProvince || "";
+        const initCity = addressCascade.dataset.initialCity || "";
+        const initBarangay = addressCascade.dataset.initialBarangay || "";
+
+        const syncBarangays = (chosenBarangay) => {
+          const provMap = locations[countrySelect.value] || {};
+          const brgys = (provinceSelect.value && provMap[provinceSelect.value] && provMap[provinceSelect.value][citySelect.value]) || [];
+          if (!citySelect.value || brgys.length === 0) {
+            populateOptions(barangaySelect, [], "Select City / Municipality first", "");
+            barangaySelect.disabled = true;
+            return;
+          }
+          populateOptions(barangaySelect, brgys, "-- Select Barangay --", chosenBarangay);
+        };
+
+        const syncCities = (chosenCity, chosenBarangay) => {
+          const provMap = locations[countrySelect.value] || {};
+          const cities = (provinceSelect.value && provMap[provinceSelect.value])
+            ? Object.keys(provMap[provinceSelect.value])
+            : [];
+          if (!provinceSelect.value || cities.length === 0) {
+            populateOptions(citySelect, [], "Select Province first", "");
+            citySelect.disabled = true;
+            populateOptions(barangaySelect, [], "Select City / Municipality first", "");
+            barangaySelect.disabled = true;
+            return;
+          }
+          const matchedCity = populateOptions(citySelect, cities, "-- Select City / Municipality --", chosenCity);
+          if (matchedCity) {
+            syncBarangays(chosenBarangay);
+          } else {
+            populateOptions(barangaySelect, [], "Select City / Municipality first", "");
+            barangaySelect.disabled = true;
+          }
+        };
+
+        const syncProvinces = (chosenProvince, chosenCity, chosenBarangay) => {
+          const provMap = locations[countrySelect.value] || {};
+          const provinces = Object.keys(provMap);
+          const matchedProv = populateOptions(provinceSelect, provinces, "-- Select Province --", chosenProvince);
+          if (matchedProv) {
+            syncCities(chosenCity, chosenBarangay);
+          } else {
+            populateOptions(citySelect, [], "Select Province first", "");
+            citySelect.disabled = true;
+            populateOptions(barangaySelect, [], "Select City / Municipality first", "");
+            barangaySelect.disabled = true;
+          }
+        };
+
+        populateOptions(countrySelect, countries, null, initCountry);
+        if (!countrySelect.value && countries.length) {
+          countrySelect.value = countries[0];
+        }
+        syncProvinces(initProvince, initCity, initBarangay);
+
+        countrySelect.addEventListener("change", () => syncProvinces("", "", ""));
+        provinceSelect.addEventListener("change", () => syncCities("", ""));
+        citySelect.addEventListener("change", () => syncBarangays(""));
+      })
+      .catch(() => {
+        populateOptions(provinceSelect, [], "Unable to load provinces", "");
+        provinceSelect.disabled = true;
+      });
+  }
+
   // Build HTML for a Classic TV Counter Card (Counter Number + Status Only, No Services Text)
   function renderTvCounterCardHtml(cp, idx, pulse) {
     const isMaroon = idx % 2 === 0;

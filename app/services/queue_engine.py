@@ -699,6 +699,8 @@ class QueueEngine:
         street: str = "",
         barangay: str = "",
         city: str = "",
+        province: str = "",
+        country: str = "Philippines",
         purpose_notes: str = "",
     ) -> tuple[dict, dict]:
         today = today_str()
@@ -716,6 +718,8 @@ class QueueEngine:
                 "street": street,
                 "barangay": barangay,
                 "city": city,
+                "province": province,
+                "country": country or "Philippines",
                 "purpose_choice": upper_code or "O",
                 "other_purpose_text": purpose_notes or "",
             }
@@ -753,8 +757,9 @@ class QueueEngine:
                 conn.execute(
                     """INSERT INTO applicants
                            (id, full_name, date_of_birth, phone_e164, email,
-                            address_line, street, barangay, city, privacy_consent, created_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)""",
+                            address_line, street, barangay, city, province, country,
+                            privacy_consent, created_at)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)""",
                     (
                         applicant_id,
                         validated.applicant_name,
@@ -765,6 +770,8 @@ class QueueEngine:
                         validated.street,
                         validated.barangay,
                         validated.city,
+                        validated.province,
+                        validated.country,
                         now,
                     ),
                 )
@@ -773,9 +780,9 @@ class QueueEngine:
                     """INSERT INTO queue_tickets
                            (id, queue_number, queue_date, applicant_id, category_id, counter_id,
                             applicant_name, date_of_birth, phone_number, email,
-                            address_line, street, barangay, city,
+                            address_line, street, barangay, city, province, country,
                             purpose_notes, status, created_at)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'WAITING', ?)""",
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'WAITING', ?)""",
                     (
                         ticket_id,
                         queue_number,
@@ -791,6 +798,8 @@ class QueueEngine:
                         validated.street,
                         validated.barangay,
                         validated.city,
+                        validated.province,
+                        validated.country,
                         validated.other_purpose_text,
                         now,
                     ),
@@ -805,6 +814,8 @@ class QueueEngine:
                               COALESCE(a.street, qt.street) AS street,
                               COALESCE(a.barangay, qt.barangay) AS barangay,
                               COALESCE(a.city, qt.city) AS city,
+                              COALESCE(a.province, qt.province) AS province,
+                              COALESCE(a.country, qt.country) AS country,
                               sc.code AS category_code, sc.name AS category_name,
                               sc.processing_minutes, sc.processing_time_label, sc.required_docs,
                               c.counter_number, c.label AS counter_label
@@ -1066,6 +1077,8 @@ class QueueEngine:
                           COALESCE(a.street, qt.street) AS street,
                           COALESCE(a.barangay, qt.barangay) AS barangay,
                           COALESCE(a.city, qt.city) AS city,
+                          COALESCE(a.province, qt.province) AS province,
+                          COALESCE(a.country, qt.country) AS country,
                           sc.code AS category_code, sc.name AS category_name,
                           sc.processing_minutes, sc.processing_time_label, sc.required_docs,
                           c.counter_number, c.label AS counter_label
