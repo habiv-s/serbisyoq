@@ -110,20 +110,9 @@
       <input type="hidden" name="country" value="{{ form_values.country }}" />
       <input type="hidden" name="purpose_notes" value="{{ form_values.other_purpose_text if is_others else '' }}" />
 
-      <div class="flex-row">
-        <button
-          type="button"
-          class="btn-cancel-x"
-          title="Cancel Application"
-          onclick="document.getElementById('cancel-confirm-dialog').showModal()"
-        >
-          <span class="x-glyph">&times;</span>
-          <span class="x-label">Cancel</span>
-        </button>
-        <button type="button" class="btn btn-outline btn-sm" onclick="history.back()">
-          &larr; Edit Details
-        </button>
-      </div>
+      <button type="button" class="btn btn-outline btn-sm" onclick="history.back()">
+        &larr; Edit Details
+      </button>
 
       <button type="submit" class="btn btn-green">
         ✓ Confirm &amp; Get Queue Ticket
