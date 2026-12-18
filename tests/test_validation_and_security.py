@@ -42,6 +42,8 @@ def test_strict_application_form_format_validation_and_confirm_guard(client: Tes
         "street": "Rizal Ave.",
         "barangay": "Brgy. Cabilang Baybay",
         "city": "Carmona",
+        "province": "Cavite",
+        "country": "Philippines",
         "purpose_choice": "R",
         "other_purpose_text": "",
     }
@@ -60,10 +62,20 @@ def test_strict_application_form_format_validation_and_confirm_guard(client: Tes
     assert bad_phone.status_code == 400
     assert "valid Philippine mobile number" in bad_phone.text
 
-    # 3. Reject invalid / future / underage date_of_birth
+    # 3. Reject missing / invalid / future / underage date_of_birth
+    missing_dob = client.post("/portal/review", data={**base_valid, "date_of_birth": ""})
+    assert missing_dob.status_code == 400
+    assert "Date of Birth" in missing_dob.text or "at least 10 characters" in missing_dob.text
+
     bad_dob = client.post("/portal/review", data={**base_valid, "date_of_birth": "2099-01-01"})
     assert bad_dob.status_code == 400
     assert "Date of Birth" in bad_dob.text
+
+    missing_prov = client.post("/portal/review", data={**base_valid, "province": ""})
+    assert missing_prov.status_code == 400
+
+    missing_country = client.post("/portal/review", data={**base_valid, "country": ""})
+    assert missing_country.status_code == 400
 
     # 4. Reject formula-injection or script characters in name
     bad_name = client.post("/portal/review", data={**base_valid, "applicant_name": "=CMD() Hack"})
@@ -92,11 +104,32 @@ def test_strict_application_form_format_validation_and_confirm_guard(client: Tes
             "street": "Main St",
             "barangay": "Maduya",
             "city": "Carmona",
+            "province": "Cavite",
+            "country": "Philippines",
         },
         follow_redirects=False,
     )
     assert bypass.status_code == 303
     assert "error=" in bypass.headers["location"]
+
+    # Direct POST to /portal/confirm without date_of_birth fails FastAPI Form validation (422)
+    missing_confirm_dob = client.post(
+        "/portal/confirm",
+        data={
+            "category_code": "R",
+            "applicant_name": "Maria Clara Santos",
+            "phone_number": "09175551234",
+            "email": "maria@example.com",
+            "address_line": "Lot 1",
+            "street": "Main St",
+            "barangay": "Maduya",
+            "city": "Carmona",
+            "province": "Cavite",
+            "country": "Philippines",
+        },
+        follow_redirects=False,
+    )
+    assert missing_confirm_dob.status_code == 422
 
     # 7. Support +639..., +63 9..., 9..., and 09... formats and render 3-column Requirements table (✓ copies / ✕)
     for ph_variant in ("+63 917 555 1234", "9175551234", "0917-555-1234"):
@@ -135,6 +168,8 @@ def test_private_applicants_fk_alignment_hashed_sessions_lockout_and_pii_audit(c
             "street": "Bonifacio St.",
             "barangay": "Brgy. Poblacion",
             "city": "Carmona",
+            "province": "Cavite",
+            "country": "Philippines",
             "purpose_notes": "",
         },
         follow_redirects=True,

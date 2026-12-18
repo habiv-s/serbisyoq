@@ -44,6 +44,8 @@ def _submit_portal_ticket(client: TestClient, code: str, name: str):
             "street": "Main St",
             "barangay": "Maduya",
             "city": "Carmona",
+            "province": "Cavite",
+            "country": "Philippines",
             "purpose_notes": "",
         },
         follow_redirects=False,

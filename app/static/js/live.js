@@ -190,19 +190,83 @@
     }
   }
 
-  // Application Form "Others:" toggle
+  // Application Form "Others:" toggle & strict client-side required-field validation
   const purposeSelect = document.getElementById("purpose-select");
   const othersBox = document.getElementById("others-box");
   if (purposeSelect && othersBox) {
+    const othersTextarea = othersBox.querySelector('textarea[name="other_purpose_text"]');
     const syncPurpose = () => {
       const isOthers = purposeSelect.value === "OTHERS";
       othersBox.style.display = isOthers ? "block" : "none";
+      if (othersTextarea) {
+        othersTextarea.required = isOthers;
+        if (!isOthers) {
+          othersTextarea.setCustomValidity("");
+        }
+      }
       document.querySelectorAll("[data-docs-for]").forEach((box) => {
         box.style.display = box.dataset.docsFor === purposeSelect.value ? "block" : "none";
       });
     };
     purposeSelect.addEventListener("change", syncPurpose);
     syncPurpose();
+
+    const appForm = purposeSelect.closest('form[action="/portal/review"]');
+    if (appForm) {
+      const clearValidity = (el) => el.setCustomValidity("");
+      appForm.querySelectorAll("input, select, textarea").forEach((el) => {
+        el.addEventListener("input", () => clearValidity(el));
+        el.addEventListener("change", () => clearValidity(el));
+      });
+
+      appForm.addEventListener("submit", (event) => {
+        const requiredFields = [
+          { el: appForm.querySelector('input[name="applicant_name"]'), label: "Full Name / Company Name" },
+          { el: appForm.querySelector('input[name="date_of_birth"]'), label: "Date of Birth" },
+          { el: appForm.querySelector('input[name="phone_number"]'), label: "Mobile Number" },
+          { el: appForm.querySelector('input[name="email"]'), label: "Email Address" },
+          { el: appForm.querySelector('select[name="country"]'), label: "Country" },
+          { el: appForm.querySelector('select[name="province"]'), label: "Province" },
+          { el: appForm.querySelector('select[name="city"]'), label: "City / Municipality" },
+          { el: appForm.querySelector('select[name="barangay"]'), label: "Barangay" },
+          { el: appForm.querySelector('input[name="address_line"]'), label: "House / Unit / Block & Lot" },
+          { el: appForm.querySelector('input[name="street"]'), label: "Street" },
+          { el: purposeSelect, label: "Purpose of Visit" },
+        ];
+
+        for (const { el, label } of requiredFields) {
+          if (!el) continue;
+          el.setCustomValidity("");
+          const val = (el.value || "").trim();
+          if (el.disabled || !val) {
+            if (!el.disabled) {
+              el.setCustomValidity(`Please fill out ${label}.`);
+              el.reportValidity();
+            }
+            event.preventDefault();
+            return;
+          }
+        }
+
+        if (purposeSelect.value === "OTHERS" && othersTextarea) {
+          const notes = (othersTextarea.value || "").trim();
+          if (notes.length < 3) {
+            othersTextarea.setCustomValidity(
+              "Please describe your purpose of visit (at least 3 characters)."
+            );
+            othersTextarea.reportValidity();
+            event.preventDefault();
+            return;
+          }
+          othersTextarea.setCustomValidity("");
+        }
+
+        if (!appForm.checkValidity()) {
+          appForm.reportValidity();
+          event.preventDefault();
+        }
+      });
+    }
   }
 
   // Cascading Philippine Address Dropdown (Country -> Province -> City/Municipality -> Barangay)

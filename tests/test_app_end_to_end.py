@@ -119,6 +119,8 @@ def test_end_to_end_portal_queue_and_exports(client: TestClient):
             "street": "Main St.",
             "barangay": "Brgy. Milagrosa",
             "city": "Carmona",
+            "province": "Cavite",
+            "country": "Philippines",
             "purpose_notes": "",
         },
     )
@@ -264,12 +266,15 @@ def test_core_business_rules_draft_isolation_dynamic_availability_and_roles(clie
         data={
             "category_code": "A",
             "applicant_name": "Test User",
+            "date_of_birth": "1998-03-10",
             "phone_number": "09179998888",
             "email": "test@gmail.com",
             "address_line": "1",
             "street": "St",
             "barangay": "Brgy",
             "city": "Carmona",
+            "province": "Cavite",
+            "country": "Philippines",
         },
     )
     with db.get_conn() as conn:

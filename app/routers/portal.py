@@ -98,7 +98,7 @@ def portal_review_submission(
     barangay: str = Form(""),
     city: str = Form(""),
     province: str = Form(""),
-    country: str = Form("Philippines"),
+    country: str = Form(""),
     purpose_choice: str = Form(""),
     other_purpose_text: str = Form(""),
 ) -> HTMLResponse:
@@ -116,7 +116,7 @@ def portal_review_submission(
         "barangay": barangay.strip(),
         "city": city.strip(),
         "province": province.strip(),
-        "country": country.strip() or "Philippines",
+        "country": country.strip(),
         "purpose_choice": purpose_choice.strip().upper(),
         "other_purpose_text": other_purpose_text.strip(),
     }
@@ -178,15 +178,15 @@ def portal_confirm_generate(
     background_tasks: BackgroundTasks,
     category_code: str = Form(...),
     applicant_name: str = Form(...),
-    date_of_birth: str = Form(""),
+    date_of_birth: str = Form(...),
     phone_number: str = Form(...),
     email: str = Form(...),
     address_line: str = Form(...),
     street: str = Form(...),
     barangay: str = Form(...),
     city: str = Form(...),
-    province: str = Form(""),
-    country: str = Form("Philippines"),
+    province: str = Form(...),
+    country: str = Form(...),
     purpose_notes: str = Form(""),
 ) -> RedirectResponse:
     try:

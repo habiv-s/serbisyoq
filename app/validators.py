@@ -35,16 +35,16 @@ class ApplicationFormPayload(BaseModel):
     """Validated Application Form schema used across /portal/review, /portal/confirm, and create_ticket."""
 
     applicant_name: str = Field(..., min_length=2, max_length=100)
-    date_of_birth: str = Field(default="")
+    date_of_birth: str = Field(...)
     phone_number: str = Field(..., min_length=10, max_length=20)
     email: str = Field(..., min_length=5, max_length=120)
     address_line: str = Field(..., min_length=1, max_length=120)
     street: str = Field(..., min_length=2, max_length=100)
     barangay: str = Field(..., min_length=2, max_length=80)
     city: str = Field(..., min_length=2, max_length=80)
-    province: str = Field(default="", max_length=80)
-    country: str = Field(default="Philippines", max_length=60)
-    purpose_choice: str = Field(default="O")
+    province: str = Field(..., max_length=80)
+    country: str = Field(..., max_length=60)
+    purpose_choice: str = Field(..., max_length=16)
     other_purpose_text: str = Field(default="", max_length=200)
 
     @field_validator("applicant_name")
@@ -77,7 +77,7 @@ class ApplicationFormPayload(BaseModel):
     def validate_dob(cls, v: str) -> str:
         cleaned = (v or "").strip()
         if not cleaned:
-            return ""
+            raise ValueError("Date of Birth is required.")
         if not re.match(r"^\d{4}-\d{2}-\d{2}$", cleaned):
             raise ValueError("Date of Birth must follow YYYY-MM-DD format.")
         try:
@@ -159,7 +159,7 @@ class ApplicationFormPayload(BaseModel):
     def validate_province(cls, v: str) -> str:
         cleaned = _collapse_spaces(v)
         if not cleaned:
-            return ""
+            raise ValueError("Province is required.")
         if not CITY_RE.match(cleaned):
             raise ValueError("Province must be 2–80 valid characters.")
         return cleaned
@@ -169,7 +169,7 @@ class ApplicationFormPayload(BaseModel):
     def validate_country(cls, v: str) -> str:
         cleaned = _collapse_spaces(v)
         if not cleaned:
-            return "Philippines"
+            raise ValueError("Country is required.")
         if not CITY_RE.match(cleaned):
             raise ValueError("Country must be 2–60 valid characters.")
         return cleaned

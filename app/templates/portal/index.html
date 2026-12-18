@@ -140,7 +140,7 @@
           <div class="portal-section-heading">1. Applicant &amp; Contact Details</div>
           <div class="grid-2">
             <div>
-              <label class="field-label">Full Name / Company Name <span class="field-hint">(Capitalize First Letter)</span></label>
+              <label class="field-label">Full Name / Company Name</label>
               <input
                 type="text"
                 name="applicant_name"
@@ -155,17 +155,18 @@
               />
             </div>
             <div>
-              <label class="field-label">Date of Birth <span class="field-hint">(Optional • YYYY-MM-DD)</span></label>
+              <label class="field-label">Date of Birth</label>
               <input
                 type="date"
                 name="date_of_birth"
+                required
                 min="1926-01-01"
                 value="{{ form_values.date_of_birth }}"
                 class="input"
               />
             </div>
             <div>
-              <label class="field-label">Mobile Number <span class="field-hint">(PH +63 Format)</span></label>
+              <label class="field-label">Mobile Number</label>
               <div class="phone-input-group">
                 <span class="phone-prefix-badge" title="Philippines (+63)">🇵🇭 +63</span>
                 <input
@@ -177,7 +178,7 @@
                   pattern="(\+63\s?9|63\s?9|09|9)[0-9\s\-]{9,12}"
                   title="Philippine mobile number: +639171234567, 9171234567, or 09171234567"
                   value="{{ form_values.phone_number }}"
-                  placeholder="+639171234567 or 9171234567"
+                  placeholder="917 123 4567"
                   onfocus="if(!this.value.trim()){this.value='+63';}"
                   onblur="if(this.value.trim()==='+63'){this.value='';}"
                   class="input"
@@ -278,7 +279,7 @@
           <div class="portal-section-heading">3. Purpose of Visit</div>
           <div>
             <label class="field-label">Select PESO Service</label>
-            <select id="purpose-select" name="purpose_choice" class="input" {% if not categories %}disabled{% endif %}>
+            <select id="purpose-select" name="purpose_choice" required class="input" {% if not categories %}disabled{% endif %}>
               {% for cat in selectable_purposes %}
               <option value="{{ cat.code }}" {% if form_values.purpose_choice == cat.code %}selected{% endif %}>
                 {{ cat.name }}
