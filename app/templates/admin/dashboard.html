@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}
-  {% if is_admin_user %}SerbisyoQ Supervisor Dashboard — City PESO Carmona{% else %}SerbisyoQ Counter Staff Dashboard{% endif %}
+  {% if is_admin_user %}SerbisyoQ Supervisor Dashboard — PESO{% else %}SerbisyoQ Counter Staff Dashboard{% endif %}
 {% endblock %}
 {% block theme %}{{ prefs.appearance or 'light' }}{% endblock %}
 {% block sound_enabled %}{{ '1' if prefs.sound_enabled else '0' }}{% endblock %}

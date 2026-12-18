@@ -13,7 +13,7 @@ def _escape_pdf_text(text: str) -> str:
 def generate_dole_pdf_bytes(df: pl.DataFrame, metrics: dict, period_label: str = "All Dates") -> bytes:
     """Build a valid multi-page PDF 1.4 report containing KPI summary + transaction rows."""
     lines: list[tuple[str, int, str]] = [
-        ("F2", 14, "SerbisyoQ - City PESO Carmona, Cavite"),
+        ("F2", 14, "SerbisyoQ - Public Employment Service Office (PESO)"),
         ("F2", 11, f"DOLE Compliance & Operational Report ({period_label})"),
         ("F1", 9, "-" * 92),
         (

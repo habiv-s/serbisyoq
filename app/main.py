@@ -27,7 +27,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="SerbisyoQ — City PESO Carmona Queue Management System",
+    title="SerbisyoQ — PESO Queue Management System",
     version="2.0.0",
     lifespan=lifespan,
 )

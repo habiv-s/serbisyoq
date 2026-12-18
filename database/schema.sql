@@ -150,7 +150,7 @@ CREATE TABLE IF NOT EXISTS monitor_media (
 -- 2F. TV Monitor Settings & Draft Isolation Snapshot (id = 1)
 CREATE TABLE IF NOT EXISTS monitor_settings (
     id                       INTEGER PRIMARY KEY CHECK (id = 1),
-    draft_announcement       TEXT    NOT NULL DEFAULT 'Welcome to City PESO Carmona, Cavite!',
+    draft_announcement       TEXT    NOT NULL DEFAULT 'Welcome to PESO!',
     draft_slide_seconds      INTEGER NOT NULL DEFAULT 8,
     draft_transition_effect  TEXT    NOT NULL DEFAULT 'cascade' CHECK (draft_transition_effect IN ('cascade', 'fade')),
     draft_panel_count        INTEGER NOT NULL DEFAULT 4,
@@ -160,7 +160,7 @@ CREATE TABLE IF NOT EXISTS monitor_settings (
     draft_voice_pitch        REAL    NOT NULL DEFAULT 1.0,
     draft_chime_style        TEXT    NOT NULL DEFAULT 'chime',
     has_unpublished_changes  INTEGER NOT NULL DEFAULT 0,
-    announcement_text        TEXT    NOT NULL DEFAULT 'Welcome to City PESO Carmona, Cavite!',
+    announcement_text        TEXT    NOT NULL DEFAULT 'Welcome to PESO!',
     slide_duration_seconds   INTEGER NOT NULL DEFAULT 8,
     transition_effect        TEXT    NOT NULL DEFAULT 'cascade' CHECK (transition_effect IN ('cascade', 'fade')),
     visible_panel_count      INTEGER NOT NULL DEFAULT 4,

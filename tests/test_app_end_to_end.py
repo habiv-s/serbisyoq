@@ -157,7 +157,7 @@ def test_end_to_end_portal_queue_and_exports(client: TestClient):
     assert "Maduya, Carmona, Cavite, Philippines" in detail_page.text
 
     done_portal = client.get("/portal?ticket=P-001")
-    assert "Thank You for Visiting City PESO Carmona!" in done_portal.text
+    assert "Thank You for Visiting PESO!" in done_portal.text
 
     # 6. Analytics & DOLE Exports
     analytics_page = client.get("/admin?tab=analytics&period=daily")

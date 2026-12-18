@@ -109,7 +109,7 @@ def _render_email_html(
                     </td>
                     <td style="padding-left:12px;vertical-align:middle;">
                       <div style="color:#ffffff;font-size:18px;font-weight:700;line-height:1.2;">SerbisyoQ</div>
-                      <div style="color:#f5c16c;font-size:12px;letter-spacing:0.3px;">City PESO Carmona, Cavite</div>
+                      <div style="color:#f5c16c;font-size:12px;letter-spacing:0.3px;">Public Employment Service Office</div>
                     </td>
                   </tr>
                 </table>
@@ -174,10 +174,10 @@ def _render_email_html(
             <tr>
               <td style="background-color:#fbf0c9;padding:16px 24px;border-top:1px solid #dfc98a;text-align:center;">
                 <div style="font-size:12px;font-weight:700;color:#5e161e;">
-                  Office of the City Public Employment Service Manager (PESO)
+                  Public Employment Service Office (PESO)
                 </div>
                 <div style="font-size:11px;color:#755a55;margin-top:3px;">
-                  City Government of Carmona, Cavite &bull; Automated SerbisyoQ Notification
+                  Automated SerbisyoQ Notification
                 </div>
               </td>
             </tr>
@@ -347,7 +347,7 @@ class NotificationService:
         )
 
         sms_text = (
-            f"[SerbisyoQ PESO Carmona] Good day {ticket['applicant_name']}! "
+            f"[SerbisyoQ PESO] Good day {ticket['applicant_name']}! "
             f"Your Queue Ticket is {formatted_num} for \"{service_name}\" "
             f"(Est. time: {proc_label}). "
             f"Required Documents: {docs_inline}. "
@@ -362,14 +362,14 @@ class NotificationService:
         )
         email_text = (
             f"Good day {ticket['applicant_name']},\n\n"
-            f"Thank you for registering with SerbisyoQ (City PESO Carmona, Cavite).\n\n"
+            f"Thank you for registering with SerbisyoQ (Public Employment Service Office).\n\n"
             f"Ticket Number: {formatted_num}\n"
             f"Purpose / Service: {service_name}\n"
             f"{purpose_line}"
             f"Estimated Processing Time: {proc_label}\n\n"
             f"CITIZEN'S CHARTER DOCUMENTARY REQUIREMENTS:\n{docs_bulleted}\n\n"
             f"Please keep these documents ready before approaching your assigned counter.\n\n"
-            f"— Office of the City Public Employment Service Manager (PESO) Carmona"
+            f"— Public Employment Service Office (PESO)"
         )
         return sms_text, email_subject, email_text
 
@@ -454,7 +454,7 @@ class NotificationService:
         )
 
         sms_text = (
-            f"[SerbisyoQ PESO Carmona] IT IS YOUR TURN! Ticket {formatted_num} "
+            f"[SerbisyoQ PESO] IT IS YOUR TURN! Ticket {formatted_num} "
             f"is now being called at {counter['label']}. Please proceed immediately "
             f"and bring: {docs_inline}."
         )
@@ -465,7 +465,7 @@ class NotificationService:
             f"Assigned Counter: {counter['label']}\n\n"
             f"Please proceed immediately to {counter['label']} with your required documents:\n"
             f"{docs_bulleted}\n\n"
-            f"— Office of the City Public Employment Service Manager (PESO) Carmona"
+            f"— Public Employment Service Office (PESO)"
         )
         email_html = self.build_called_email_html(ticket, counter, category)
 

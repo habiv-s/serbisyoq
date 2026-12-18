@@ -179,10 +179,10 @@ INSERT OR IGNORE INTO monitor_settings
      published_media_json, published_at, published_by, updated_at)
 VALUES (
     1,
-    'Welcome to City PESO Carmona, Cavite! Please prepare your required Citizen''s Charter documents before approaching your counter.',
+    'Welcome to PESO! Please prepare your required Citizen''s Charter documents before approaching your counter.',
     8, 'cascade', 4, 1, 100, 0.92, 1.0, 'chime',
     0,
-    'Welcome to City PESO Carmona, Cavite! Please prepare your required Citizen''s Charter documents before approaching your counter.',
+    'Welcome to PESO! Please prepare your required Citizen''s Charter documents before approaching your counter.',
     8, 'cascade', 4, 1, 100, 0.92, 1.0, 'chime',
     '[]',
     datetime('now', 'localtime'),

@@ -1316,7 +1316,7 @@ class QueueEngine:
         sdict = dict(settings_row) if settings_row else {}
         if preview_draft:
             active_settings = {
-                "announcement_text": sdict.get("draft_announcement") or "Welcome to City PESO Carmona!",
+                "announcement_text": sdict.get("draft_announcement") or "Welcome to PESO!",
                 "slide_duration_seconds": int(sdict.get("draft_slide_seconds") or 8),
                 "transition_effect": sdict.get("draft_transition_effect") or "cascade",
                 "visible_panel_count": max(1, min(4, int(sdict.get("draft_panel_count") or 4))),
@@ -1326,7 +1326,7 @@ class QueueEngine:
             media_list = [m for m in rows_to_dicts(draft_media_rows) if _media_within_schedule(m, today)]
         else:
             active_settings = {
-                "announcement_text": sdict.get("announcement_text") or "Welcome to City PESO Carmona!",
+                "announcement_text": sdict.get("announcement_text") or "Welcome to PESO!",
                 "slide_duration_seconds": int(sdict.get("slide_duration_seconds") or 8),
                 "transition_effect": sdict.get("transition_effect") or "cascade",
                 "visible_panel_count": max(1, min(4, int(sdict.get("visible_panel_count") or 4))),

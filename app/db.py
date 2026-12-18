@@ -121,7 +121,7 @@ def init_db() -> None:
         _ensure_column(conn, "monitor_media", "duration_seconds", "INTEGER NOT NULL DEFAULT 8")
         _ensure_column(conn, "monitor_media", "schedule_start", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "monitor_media", "schedule_end", "TEXT NOT NULL DEFAULT ''")
-        _ensure_column(conn, "monitor_settings", "draft_announcement", "TEXT NOT NULL DEFAULT 'Welcome to City PESO Carmona, Cavite!'")
+        _ensure_column(conn, "monitor_settings", "draft_announcement", "TEXT NOT NULL DEFAULT 'Welcome to PESO!'")
         _ensure_column(conn, "monitor_settings", "draft_slide_seconds", "INTEGER NOT NULL DEFAULT 8")
         _ensure_column(conn, "monitor_settings", "draft_transition_effect", "TEXT NOT NULL DEFAULT 'cascade'")
         _ensure_column(conn, "monitor_settings", "draft_panel_count", "INTEGER NOT NULL DEFAULT 4")
