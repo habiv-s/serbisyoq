@@ -97,7 +97,12 @@
   const fsBtn = document.getElementById("fullscreen-toggle-btn");
   if (fsBtn) {
     const syncFsLabel = () => {
-      fsBtn.textContent = document.fullscreenElement ? "✕ Exit Full Screen" : "⛶ Full Screen";
+      const lbl = fsBtn.querySelector("[data-fs-label]");
+      if (lbl) {
+        lbl.textContent = document.fullscreenElement ? "Exit Full Screen" : "Full Screen";
+      } else {
+        fsBtn.textContent = document.fullscreenElement ? "Exit Full Screen" : "Full Screen";
+      }
     };
     fsBtn.addEventListener("click", () => {
       if (!document.fullscreenElement) {
@@ -419,6 +424,27 @@
     `;
   }
 
+  // Smooth scrolling ticker for /monitor announcements when text exceeds container width
+  function syncMonitorTicker() {
+    const wrap = document.getElementById("monitor-ticker-wrap");
+    const track = document.getElementById("monitor-live-banner");
+    if (!wrap || !track) return;
+    wrap.classList.remove("is-scrolling");
+    if (wrap.classList.contains("is-calling")) return;
+    requestAnimationFrame(() => {
+      const overflow = track.scrollWidth - (wrap.clientWidth - 24);
+      if (overflow > 4) {
+        const secs = Math.max(14, Math.min(45, Math.round((track.scrollWidth + wrap.clientWidth) / 65)));
+        wrap.style.setProperty("--ticker-duration", `${secs}s`);
+        wrap.classList.add("is-scrolling");
+      }
+    });
+  }
+  if (document.getElementById("monitor-ticker-wrap")) {
+    syncMonitorTicker();
+    window.addEventListener("resize", syncMonitorTicker);
+  }
+
   // Seamless in-place DOM refresh for /monitor counter panels & layout
   let bannerTimer = null;
   async function refreshMonitorInPlace(calledPayload) {
@@ -452,16 +478,23 @@
       }
 
       const bannerEl = document.getElementById("monitor-live-banner");
+      const tickerWrap = document.getElementById("monitor-ticker-wrap");
       if (bannerEl) {
         if (calledPayload) {
           const targetName = calledPayload.short_counter || calledPayload.counter;
           bannerEl.textContent = `NOW CALLING ${calledPayload.display_number} — Proceed to ${targetName}`;
+          if (tickerWrap) tickerWrap.classList.add("is-calling");
+          syncMonitorTicker();
           clearTimeout(bannerTimer);
           bannerTimer = setTimeout(() => {
+            bannerTimer = null;
             bannerEl.textContent = state.announcement_text || "";
+            if (tickerWrap) tickerWrap.classList.remove("is-calling");
+            syncMonitorTicker();
           }, 10000);
         } else if (!bannerTimer) {
           bannerEl.textContent = state.announcement_text || "";
+          syncMonitorTicker();
         }
       }
     } catch (_) {}

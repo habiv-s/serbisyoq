@@ -15,18 +15,23 @@
   data-default-banner="{{ settings.announcement_text }}"
   data-preview="{{ '1' if is_preview else '0' }}"
 >
-  <!-- Top Maroon Bar with Forest Green Bottom Border -->
+  <!-- Top Maroon Bar with Gold/Green Accent -->
   <header class="monitor-header">
     <div class="monitor-header-left">
-      <h1>Announcement</h1>
+      <div class="monitor-brand-tag">
+        <span class="monitor-live-dot" aria-hidden="true"></span>
+        <h1>Announcement</h1>
+      </div>
       {% if is_preview %}
-      <span style="background: #f59e0b; color: #000; padding: 0.2rem 0.6rem; border-radius: 0.4rem; font-size: 0.72rem; font-weight: 900;">
+      <span class="monitor-preview-badge">
         DRAFT PREVIEW
       </span>
       {% endif %}
-      <span id="monitor-live-banner" class="monitor-banner-pill">
-        {{ settings.announcement_text }}
-      </span>
+      <div class="monitor-ticker" id="monitor-ticker-wrap" aria-live="polite">
+        <span id="monitor-live-banner" class="monitor-ticker-track">
+          {{ settings.announcement_text }}
+        </span>
+      </div>
     </div>
 
     <div class="flex-row" style="gap: 0.6rem; flex-shrink: 0;">
@@ -39,7 +44,12 @@
         title="Test Alert Sound &amp; Voice Announcement"
         onclick="window.serbisyoqTestMonitorAudio && window.serbisyoqTestMonitorAudio()"
       >
-        🔊 Test Audio
+        <svg class="monitor-ctrl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+        </svg>
+        <span>Test Audio</span>
       </button>
       {% if not is_preview %}
       <button
@@ -48,7 +58,13 @@
         class="monitor-ctrl-btn"
         title="Toggle Full-Screen TV Mode"
       >
-        ⛶ Full Screen
+        <svg class="monitor-ctrl-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="15 3 21 3 21 9"></polyline>
+          <polyline points="9 21 3 21 3 15"></polyline>
+          <line x1="21" y1="3" x2="14" y2="10"></line>
+          <line x1="3" y1="21" x2="10" y2="14"></line>
+        </svg>
+        <span data-fs-label>Full Screen</span>
       </button>
       {% endif %}
     </div>
@@ -86,16 +102,18 @@
         </div>
         {% endif %}
       {% else %}
-        <div class="monitor-slide active" style="flex-direction: column; padding: 2rem;">
-          <p class="monitor-placeholder-title">Videos | Images {{ 'fading' if settings.transition_effect == 'fade' else 'cascading' }}</p>
+        <div class="monitor-slide monitor-default-slide active">
+          <span class="monitor-default-kicker">SerbisyoQ Queue Display</span>
+          <p class="monitor-placeholder-title">Public Employment Service Office</p>
           <p class="monitor-placeholder-sub">
-            Public Employment Service Office (PESO) — Private TV Display
+            Please watch this screen and listen for your queue number to be called.
           </p>
         </div>
-        <div class="monitor-slide" style="flex-direction: column; padding: 2rem;">
-          <p class="monitor-placeholder-title">PESO Citizen's Charter (2026) Services</p>
+        <div class="monitor-slide monitor-default-slide">
+          <span class="monitor-default-kicker">Citizen's Charter Reminder</span>
+          <p class="monitor-placeholder-title">Prepare Your Required Documents</p>
           <p class="monitor-placeholder-sub">
-            Please prepare your required documents before approaching your assigned counter.
+            Have your valid ID and documentary requirements ready before approaching your assigned counter.
           </p>
         </div>
         <div class="monitor-dots">

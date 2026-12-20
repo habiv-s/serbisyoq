@@ -5,13 +5,13 @@
 <div class="form-stack">
   <!-- Confirm Publish Modal (Core Business Rule #3: Draft Isolation) -->
   <dialog id="publish-tv-dialog" class="sq-dialog">
-    <h3 style="margin: 0; font-size: 1.15rem; color: #0d4a27;">📡 Publish Draft to Live PESO TV?</h3>
+    <h3 style="margin: 0; font-size: 1.15rem; color: #0d4a27;">Publish Draft to Live PESO TV?</h3>
     <p style="margin: 0.5rem 0 1.2rem; font-size: 0.85rem; color: #475569; line-height: 1.5;">
       Confirming will push your current Draft announcement, timing, and active playlist to all live lobby TV monitors (<code>/monitor</code>) immediately.
     </p>
     <form method="post" action="/admin/display/publish" style="display: flex; justify-content: flex-end; gap: 0.5rem;">
       <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('publish-tv-dialog').close()">Keep Editing Draft</button>
-      <button type="submit" class="btn btn-green btn-sm">✓ Confirm &amp; Publish to TV</button>
+      <button type="submit" class="btn btn-green btn-sm">Confirm &amp; Publish to TV</button>
     </form>
   </dialog>
 
@@ -32,20 +32,20 @@
     </div>
 
     <div class="flex-row">
-      <a href="/monitor" target="_blank" class="btn btn-outline btn-sm">Open Public Live TV ↗</a>
+      <a href="/monitor" target="_blank" class="btn btn-outline btn-sm">Open Live TV Monitor &nearr;</a>
       <button
         type="button"
         class="btn btn-green"
         onclick="document.getElementById('publish-tv-dialog').showModal()"
-      >📡 Publish to TV</button>
+      >Publish to TV</button>
     </div>
   </div>
 
   <!-- Live Draft Preview Frame -->
   <div class="card form-stack">
     <div class="flex-between">
-      <h3 style="margin: 0; font-size: 0.98rem; color: #761522;">🖥 Live Draft Preview (Isolated from Public TV)</h3>
-      <a href="/monitor?preview=draft" target="_blank" class="btn btn-outline btn-sm">Full-Screen Draft Preview ↗</a>
+      <h3 style="margin: 0; font-size: 0.98rem; color: #761522;">Live Draft Preview (Isolated from Live TV)</h3>
+      <a href="/monitor?preview=draft" target="_blank" class="btn btn-outline btn-sm">Full-Screen Draft Preview &nearr;</a>
     </div>
     <div class="preview-frame-wrap">
       <iframe src="/monitor?preview=draft" title="Draft TV Monitor Preview"></iframe>
@@ -55,7 +55,7 @@
   <!-- Draft Announcement, Transitions, Queue Panels & Audio Settings -->
   <form method="post" action="/admin/display/draft-settings" class="card form-stack">
     <h3 style="margin: 0; font-size: 0.98rem; color: #761522;">
-      🎛 Draft Display, Queue Panels, Transitions &amp; Voice Audio Settings
+      Draft Display, Queue Panels, Transitions &amp; Voice Audio Settings
     </h3>
 
     <div class="grid-2">
@@ -110,9 +110,9 @@
         <label class="field-label">Alert Chime Style</label>
         {% set cur_chime = meta.draft_chime_style or 'chime' %}
         <select name="draft_chime_style" class="input">
-          <option value="chime" {% if cur_chime == 'chime' %}selected{% endif %}>🔔 Two-Tone Bell</option>
-          <option value="airport" {% if cur_chime == 'airport' %}selected{% endif %}>🎵 Three-Note Chime</option>
-          <option value="none" {% if cur_chime == 'none' %}selected{% endif %}>🔇 Muted</option>
+          <option value="chime" {% if cur_chime == 'chime' %}selected{% endif %}>Two-Tone Bell</option>
+          <option value="airport" {% if cur_chime == 'airport' %}selected{% endif %}>Three-Note Chime</option>
+          <option value="none" {% if cur_chime == 'none' %}selected{% endif %}>Muted</option>
         </select>
       </div>
     </div>
@@ -121,16 +121,16 @@
       {% set cur_voice = meta.draft_voice_enabled if meta.draft_voice_enabled is not none else 1 %}
       <label style="font-size: 0.84rem; font-weight: 700;">
         <input type="checkbox" name="draft_voice_enabled" value="1" {% if cur_voice %}checked{% endif %} />
-        🗣️ Automatically Announce Called Ticket Numbers with Voice Synthesis
+        Automatically Announce Called Ticket Numbers with Voice Synthesis
       </label>
-      <button type="submit" class="btn btn-maroon btn-sm">💾 Save Draft Settings</button>
+      <button type="submit" class="btn btn-maroon btn-sm">Save Draft Settings</button>
     </div>
   </form>
 
   <!-- Media Manager: Upload File OR Add Validated URL -->
   <div class="grid-2">
     <form method="post" action="/admin/display/media/upload" enctype="multipart/form-data" class="card form-stack">
-      <h3 style="margin: 0; font-size: 0.96rem; color: #761522;">📤 Upload Image or Video to Draft</h3>
+      <h3 style="margin: 0; font-size: 0.96rem; color: #761522;">Upload Image or Video to Draft</h3>
       <div class="grid-2">
         <div>
           <label class="field-label">Title</label>
@@ -159,7 +159,7 @@
     </form>
 
     <form method="post" action="/admin/display/media/url" class="card form-stack">
-      <h3 style="margin: 0; font-size: 0.96rem; color: #761522;">🔗 Add External Media URL to Draft</h3>
+      <h3 style="margin: 0; font-size: 0.96rem; color: #761522;">Add External Media URL to Draft</h3>
       <div class="grid-3">
         <div>
           <label class="field-label">Title</label>
@@ -197,7 +197,7 @@
 
   <!-- Playlist Controls (Order, Duration, Schedule, Status, Remove) -->
   <div class="card form-stack">
-    <h3 style="margin: 0; font-size: 0.98rem; color: #761522;">🎞 Draft Playlist Controls ({{ draft_media | length }} items)</h3>
+    <h3 style="margin: 0; font-size: 0.98rem; color: #761522;">Draft Playlist Controls ({{ draft_media | length }} items)</h3>
     {% if draft_media %}
     <div style="overflow-x: auto;">
       <table class="ledger-table">
@@ -247,7 +247,7 @@
               <div class="flex-row" style="justify-content: flex-end; gap: 0.3rem;">
                 <button form="pl-form-{{ item.id }}" type="submit" class="btn btn-maroon btn-sm">Save</button>
                 <form method="post" action="/admin/display/media/{{ item.id }}/delete" onsubmit="return confirm('Remove this media item from the draft playlist?')">
-                  <button type="submit" class="btn btn-danger btn-sm">🗑</button>
+                  <button type="submit" class="btn btn-danger btn-sm">Delete</button>
                 </form>
               </div>
             </td>
