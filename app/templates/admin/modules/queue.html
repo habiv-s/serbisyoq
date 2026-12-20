@@ -76,7 +76,7 @@
 
   <!-- Void / Cancel Ticket Dialog -->
   <dialog id="void-dialog" class="sq-dialog">
-    <h3 style="margin: 0; font-size: 1.1rem; color: #be123c;">✕ Void / Cancel Ticket <span id="void-qnum-label"></span></h3>
+    <h3 style="margin: 0; font-size: 1.1rem; color: #be123c;">Void / Cancel Ticket <span id="void-qnum-label"></span></h3>
     <p style="margin: 0.35rem 0 0; font-size: 0.8rem; color: #64748b;">
       Enter a brief reason for cancelling this ticket.
     </p>
@@ -125,7 +125,7 @@
         <input type="hidden" name="return_tab" value="queue" />
         <input type="hidden" name="target_status" value="{{ 'PAUSED' if my_counter.is_active_counter else 'ONLINE' }}" />
         <button type="submit" class="btn btn-sm {% if my_counter.is_active_counter %}btn-outline{% else %}btn-green{% endif %}">
-          {{ '⏸ Take Break (Unavailable)' if my_counter.is_active_counter else '▶ Set Available' }}
+          {{ 'Take Break (Unavailable)' if my_counter.is_active_counter else 'Set Available' }}
         </button>
       </form>
     </div>
@@ -153,11 +153,11 @@
           {% endif %}
           <form method="post" action="/admin/tickets/{{ ct.queue_number }}/recall">
             <input type="hidden" name="counter_id" value="{{ my_counter.id }}" />
-            <button type="submit" class="btn btn-outline btn-sm">📢 Recall</button>
+            <button type="submit" class="btn btn-outline btn-sm">Recall</button>
           </form>
           <form method="post" action="/admin/tickets/{{ ct.queue_number }}/skip">
             <input type="hidden" name="counter_id" value="{{ my_counter.id }}" />
-            <button type="submit" class="btn btn-outline btn-sm" style="color: #be123c;">⏭ Skip</button>
+            <button type="submit" class="btn btn-outline btn-sm" style="color: #be123c;">Skip</button>
           </form>
           <form method="post" action="/admin/tickets/{{ ct.queue_number }}/complete">
             <input type="hidden" name="counter_id" value="{{ my_counter.id }}" />
@@ -193,7 +193,7 @@
           {% else %}
           <input type="hidden" name="counter_id" value="{{ selected_counter_id }}" />
           {% endif %}
-          <button type="submit" class="btn btn-maroon">📞 Call Next Applicant</button>
+          <button type="submit" class="btn btn-maroon">Call Next Applicant</button>
         </form>
 
         {% if is_admin_user %}
@@ -290,7 +290,7 @@
                   <input type="hidden" name="counter_id" value="{{ selected_counter_id }}" />
                   <input type="hidden" name="category_filter" value="{{ category_filter }}" />
                   <input type="hidden" name="status_filter" value="{{ status_filter }}" />
-                  <button type="submit" class="action-icon-btn" title="Recall Applicant">📢 Recall</button>
+                  <button type="submit" class="action-icon-btn" title="Recall Applicant">Recall</button>
                 </form>
                 {% if is_admin_user %}
                 <button
@@ -304,7 +304,7 @@
                   <input type="hidden" name="counter_id" value="{{ selected_counter_id }}" />
                   <input type="hidden" name="category_filter" value="{{ category_filter }}" />
                   <input type="hidden" name="status_filter" value="{{ status_filter }}" />
-                  <button type="submit" class="action-icon-btn" title="Skip Applicant">⏭ Skip</button>
+                  <button type="submit" class="action-icon-btn" title="Skip Applicant">Skip</button>
                 </form>
                 <form method="post" action="/admin/tickets/{{ t.queue_number }}/complete">
                   <input type="hidden" name="counter_id" value="{{ selected_counter_id }}" />
@@ -318,7 +318,7 @@
                   style="color: #be123c; border-color: #fda4af;"
                   title="Void Ticket"
                   onclick="document.getElementById('void-qnum-label').textContent='{{ t.queue_number | qnum }}'; document.getElementById('void-form').action='/admin/tickets/{{ t.queue_number }}/void'; document.getElementById('void-dialog').showModal();"
-                >✕ Void</button>
+                >Void</button>
               </div>
             </td>
           </tr>

@@ -183,7 +183,7 @@
 
   <!-- Modal 5: Edit Staff Counter Account -->
   <dialog id="edit-staff-dialog" class="sq-dialog" style="max-width: 480px;">
-    <h3 style="margin: 0; font-size: 1.15rem; color: #761522;">✎ Edit Staff Counter Account</h3>
+    <h3 style="margin: 0; font-size: 1.15rem; color: #761522;">Edit Staff Counter Account</h3>
     <form id="edit-staff-form" method="post" action="" class="form-stack" style="margin-top: 1rem;">
       <input type="hidden" name="return_tab" value="supervisor" />
       <input type="hidden" name="role" value="STAFF" />
@@ -220,7 +220,7 @@
   <!-- Modal 6: Edit Supervisor Account -->
   {% if supervisor_account %}
   <dialog id="edit-supervisor-dialog" class="sq-dialog" style="max-width: 460px;">
-    <h3 style="margin: 0; font-size: 1.15rem; color: #761522;">👑 Edit Supervisor Account</h3>
+    <h3 style="margin: 0; font-size: 1.15rem; color: #761522;">Edit Supervisor Account</h3>
     <p style="margin: 0.25rem 0 0; font-size: 0.8rem; color: #64748b;">
       The Supervisor account has full system access and remains separate from the 4 staff counters.
     </p>
@@ -426,7 +426,7 @@
       <div class="flex-row">
         {% if supervisor_account %}
         <button type="button" class="btn btn-outline btn-sm" onclick="document.getElementById('edit-supervisor-dialog').showModal()">
-          👑 Supervisor ({{ supervisor_account.username }})
+          Supervisor ({{ supervisor_account.username }})
         </button>
         {% endif %}
         {% if staff_slots_remaining > 0 and unassigned_counters %}
@@ -515,7 +515,7 @@
   <!-- 4. Collapsible Portal Visibility & Audit Logs -->
   <details class="card">
     <summary style="cursor: pointer; font-weight: 800; color: #761522; font-size: 0.95rem;">
-      🌐 Public Application Portal Service Visibility ({{ all_categories | selectattr('portal_visible') | list | length }} / {{ all_categories | length }} Live)
+      Public Application Portal Service Visibility ({{ all_categories | selectattr('portal_visible') | list | length }} / {{ all_categories | length }} Live)
     </summary>
     <div style="overflow-x: auto; margin-top: 0.9rem;">
       <table class="ledger-table">
@@ -557,7 +557,7 @@
 
   <details class="card">
     <summary style="cursor: pointer; font-weight: 800; color: #761522; font-size: 0.95rem;">
-      📜 Recent Supervisor &amp; Counter Audit Logs ({{ audit_logs[:12] | length }})
+      Recent Supervisor &amp; Counter Audit Logs ({{ audit_logs[:12] | length }})
     </summary>
     <div style="overflow-x: auto; margin-top: 0.9rem;">
       <table class="ledger-table">

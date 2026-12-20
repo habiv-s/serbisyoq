@@ -90,16 +90,16 @@
       <div class="header-meta-group">
         {% if is_admin_user %}
         <span class="header-pill">
-          👑 Supervisor (Full Access)
+          Supervisor (Full Access)
         </span>
         {% else %}
         <span class="header-pill">
-          🖥 Counter {{ staff.counter_number or '—' }}
+          Counter {{ staff.counter_number or '—' }}
           {% if my_counter %}• {{ my_counter.display_status }}{% endif %}
         </span>
         {% endif %}
         <span class="header-pill gold">
-          👤 {{ staff.full_name or staff.username }} ({{ 'ADMIN' if is_admin_user else 'STAFF' }})
+          {{ staff.full_name or staff.username }} ({{ 'ADMIN' if is_admin_user else 'STAFF' }})
         </span>
         <span class="admin-clock" data-live-clock data-with-date="1" style="font-size: 0.92rem;">
           --

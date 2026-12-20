@@ -8,7 +8,7 @@
   <!-- Real-time "Your Turn" Dialog -->
   <dialog id="turn-alert-dialog" class="sq-dialog turn-dialog">
     <p style="margin: 0; font-size: 0.75rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: #059669;">
-      🔔 Now Calling
+      Now Calling
     </p>
     <h2 id="turn-num" style="margin: 0.4rem 0; font-size: 3.2rem; font-weight: 900; color: #0f172a;">---</h2>
     <p id="turn-counter" style="margin: 0.5rem 0; background: #ecfdf5; color: #065f46; padding: 0.65rem 1rem; border-radius: 0.75rem; font-size: 1.05rem; font-weight: 800;"></p>
@@ -20,7 +20,7 @@
 
   <!-- Cancel Form Confirmation Dialog -->
   <dialog id="cancel-form-dialog" class="sq-dialog">
-    <h3 style="margin: 0; font-size: 1.15rem; color: #0f172a;">⚠️ Confirm Cancellation?</h3>
+    <h3 style="margin: 0; font-size: 1.15rem; color: #0f172a;">Confirm Cancellation?</h3>
     <p style="margin: 0.65rem 0 1.35rem; font-size: 0.88rem; color: #475569; line-height: 1.5;">
       Are you sure you want to cancel your application? Choose Confirm if you noticed you do not have all required documents yet.
     </p>
@@ -35,7 +35,7 @@
   {% if active_details %}
   <!-- Cancel Generated Ticket Confirmation Dialog -->
   <dialog id="cancel-ticket-dialog" class="sq-dialog">
-    <h3 style="margin: 0; font-size: 1.15rem; color: #0f172a;">⚠️ Cancel Ticket {{ active_details.ticket.queue_number | qnum }}?</h3>
+    <h3 style="margin: 0; font-size: 1.15rem; color: #0f172a;">Cancel Ticket {{ active_details.ticket.queue_number | qnum }}?</h3>
     <p style="margin: 0.65rem 0 1.35rem; font-size: 0.88rem; color: #475569; line-height: 1.5;">
       Your slot will be removed from the waiting line so you can return once your required documents are complete.
     </p>
@@ -52,10 +52,10 @@
   <!-- Top Tabs: Application Form | Track Queue Number -->
   <div class="tab-switcher">
     <a href="/portal?tab=apply" class="tab-btn {% if active_tab == 'apply' %}active{% endif %}">
-      🎫 Application Form
+      Application Form
     </a>
     <a href="/portal?tab=search" class="tab-btn {% if active_tab == 'search' %}active{% endif %}">
-      🔍 Track Queue Number
+      Track Queue Number
     </a>
   </div>
 
@@ -94,7 +94,7 @@
 
         <div class="flex-row" style="justify-content: center; margin-top: 1.8rem;">
           <a href="/portal?step=form" class="btn btn-maroon btn-lg">
-            🎫 Start Application &rarr;
+            Start Application &rarr;
           </a>
           {% if saved_details and saved_details.ticket %}
           <a href="/portal?ticket={{ saved_details.ticket.queue_number }}" class="btn btn-cream-outline">
@@ -310,7 +310,7 @@
           {% for cat in selectable_purposes %}
           <div data-docs-for="{{ cat.code }}" class="card-cream" style="display: none; margin-top: 0.85rem;">
             <div style="font-size: 0.78rem; font-weight: 800; color: #761522;">
-              📋 Documentary Requirements — {{ cat.name }}
+              Documentary Requirements — {{ cat.name }}
             </div>
             {% set docs_table = cat.required_docs_table %}
             {% include "partials/docs_table.html" %}
@@ -365,7 +365,7 @@
             class="input"
             style="flex: 1; text-transform: uppercase; font-weight: 700;"
           />
-          <button type="submit" class="btn btn-maroon">🔍 Check Status</button>
+          <button type="submit" class="btn btn-maroon">Check Status</button>
         </form>
       </div>
 
