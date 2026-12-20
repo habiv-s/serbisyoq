@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 
 {% block title %}SerbisyoQ TV Display Monitor (Private PESO Interface){% endblock %}
+{% block theme %}{{ prefs.appearance or 'light' }}{% endblock %}
 {% block ws_rooms %}{% if not is_preview %}queue,monitor{% endif %}{% endblock %}
 {% block is_monitor %}1{% endblock %}
 {% block sound_enabled %}{{ '1' if sound_enabled else '0' }}{% endblock %}

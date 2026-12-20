@@ -131,6 +131,29 @@
     });
   }
 
+  // Global Light / Dark Theme Toggle (persisted in localStorage)
+  const themeToggleBtns = document.querySelectorAll("[data-theme-toggle]");
+  if (themeToggleBtns.length) {
+    const getEffectiveTheme = () => {
+      const attr = document.documentElement.getAttribute("data-theme") || "light";
+      if (attr === "system") {
+        return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light";
+      }
+      return attr;
+    };
+    themeToggleBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const next = getEffectiveTheme() === "dark" ? "light" : "dark";
+        document.documentElement.setAttribute("data-theme", next);
+        try {
+          localStorage.setItem("serbisyoq-theme", next);
+        } catch (_) {}
+      });
+    });
+  }
+
   // Sidebar collapse toggle (collapsed by default; opens only when menu button is clicked)
   const sidebarBtn = document.getElementById("sidebar-toggle-btn");
   if (sidebarBtn) {
