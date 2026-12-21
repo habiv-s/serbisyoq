@@ -3905,3 +3905,449 @@ html[data-theme="dark"] .collapsible-drawer > .drawer-summary::after {
   transform-origin: left center;
   animation: sqBarGrow 650ms var(--ease-out) 120ms both;
 }
+
+
+/* ==========================================================================
+   Complete Pass — Charts, Queue Actions, TV Spotlight, Dropzone, Switch, Footer
+   ========================================================================== */
+:root {
+  --chart-line: #761522;
+  --chart-dot: #c49a28;
+  --chart-grid: #e7dfd0;
+  --chart-axis: #d4c9b5;
+  --chart-track: #ebe4d5;
+  --chart-ink: #1c1513;
+  --heatmap-rgb: 118, 21, 34;
+}
+html[data-theme="dark"] {
+  --chart-line: #f0c46c;
+  --chart-dot: #e0b14b;
+  --chart-grid: #262c38;
+  --chart-axis: #343c4c;
+  --chart-track: #262c38;
+  --chart-ink: #f8fafc;
+  --heatmap-rgb: 224, 177, 75;
+}
+
+/* Analytics Toolbar & Theme-Aware SVG Charts */
+.analytics-toolbar {
+  padding: 1.15rem 1.35rem;
+}
+.analytics-range-bar {
+  margin-top: 0.9rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid #ece4d6;
+}
+html[data-theme="dark"] .analytics-range-bar {
+  border-top-color: #282e3b;
+}
+.analytics-showing-pill {
+  margin-left: auto;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.analytics-showing-pill strong {
+  color: var(--ink);
+}
+.top-service-val {
+  margin-top: 0.38rem;
+  font-size: 0.94rem;
+  font-weight: 800;
+  color: var(--maroon);
+  line-height: 1.35;
+}
+html[data-theme="dark"] .top-service-val {
+  color: #f0c46c;
+}
+.chart-card-title {
+  margin: 0 0 0.75rem;
+  font-family: var(--font-serif);
+  font-size: 1.28rem;
+  font-weight: 400;
+  color: var(--chart-ink);
+}
+.chart-gridline {
+  stroke: var(--chart-grid);
+  stroke-width: 1;
+}
+.chart-axisline {
+  stroke: var(--chart-axis);
+  stroke-width: 1.25;
+}
+@keyframes sqDrawLine {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+.chart-line-path {
+  stroke: var(--chart-line);
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: sqDrawLine 900ms var(--ease-out) 160ms forwards;
+}
+.chart-area-fill {
+  animation: sqFadeIn 800ms ease 240ms both;
+}
+.chart-point {
+  fill: var(--surface);
+  stroke: var(--chart-dot);
+  stroke-width: 2.5;
+  cursor: pointer;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 180ms var(--ease-spring), fill 160ms ease;
+}
+.chart-point:hover {
+  transform: scale(1.55);
+  fill: var(--chart-dot);
+}
+.chart-tick-label {
+  fill: var(--muted);
+  font-family: var(--font-mono);
+}
+.chart-track-ring {
+  stroke: var(--chart-track);
+}
+.chart-center-num {
+  fill: var(--chart-ink);
+  font-family: var(--font-mono);
+}
+@keyframes sqDonutSweep {
+  from { opacity: 0; transform: rotate(-115deg) scale(0.94); }
+  to { opacity: 1; transform: rotate(-90deg) scale(1); }
+}
+.donut-seg {
+  transform-origin: 55px 55px;
+  animation: sqDonutSweep 650ms var(--ease-out) 140ms both;
+  transition: stroke-width 180ms ease;
+}
+.donut-seg:hover {
+  stroke-width: 17;
+}
+.heatmap-cell {
+  font-family: var(--font-mono);
+  transition: transform 140ms ease;
+}
+.heatmap-cell:hover {
+  transform: scale(1.12);
+}
+.heatmap-cell-empty {
+  background: #f3efe6;
+  color: transparent;
+}
+html[data-theme="dark"] .heatmap-cell-empty {
+  background: #1f2430;
+}
+
+/* Queue Action Group */
+.action-icon-btn {
+  gap: 0.3rem;
+  padding: 0.34rem 0.58rem;
+  border-color: #e2d6be;
+}
+.action-icon-btn .ui-ico {
+  width: 13px;
+  height: 13px;
+}
+.action-btn-done {
+  color: #0d4a27 !important;
+  border-color: #86efac !important;
+  background: #f0fdf4 !important;
+}
+.action-btn-done:hover {
+  background: #dcfce7 !important;
+}
+.action-btn-void {
+  color: #be123c !important;
+  border-color: #fecdd3 !important;
+  background: #fff1f2 !important;
+}
+.action-btn-void:hover {
+  background: #ffe4e6 !important;
+}
+html[data-theme="dark"] .action-icon-btn {
+  background: #1f2430;
+  border-color: #313847;
+  color: #e5e7eb;
+}
+html[data-theme="dark"] .action-icon-btn:hover {
+  background: #2a3140;
+  color: #f0c46c;
+}
+html[data-theme="dark"] .action-btn-done {
+  background: rgba(16, 185, 129, 0.14) !important;
+  border-color: rgba(52, 211, 153, 0.4) !important;
+  color: #34d399 !important;
+}
+html[data-theme="dark"] .action-btn-void {
+  background: rgba(244, 63, 94, 0.14) !important;
+  border-color: rgba(251, 113, 133, 0.4) !important;
+  color: #fb7185 !important;
+}
+
+/* Live TV Monitor Typography & "Now Calling" Spotlight Overlay */
+.monitor-qcard-now,
+.monitor-qcard-next {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.monitor-spotlight {
+  position: absolute;
+  left: 50%;
+  bottom: 1.5rem;
+  transform: translate(-50%, 24px) scale(0.96);
+  opacity: 0;
+  z-index: 20;
+  background: rgba(22, 18, 17, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 2px solid var(--gold-light);
+  border-radius: 1.1rem;
+  padding: 1rem 1.85rem;
+  color: #ffffff;
+  text-align: center;
+  box-shadow: 0 24px 55px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  transition: opacity 320ms var(--ease-out), transform 420ms var(--ease-spring);
+}
+.monitor-spotlight.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+.monitor-spotlight-kicker {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--gold-light);
+}
+.monitor-spotlight-main {
+  margin-top: 0.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.9rem;
+}
+.monitor-spotlight-num {
+  font-family: var(--font-mono);
+  font-size: clamp(1.9rem, 3.4vw, 2.75rem);
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: 0.04em;
+}
+.monitor-spotlight-arrow {
+  width: 26px;
+  height: 26px;
+  color: var(--gold-light);
+}
+.monitor-spotlight-counter {
+  font-size: clamp(1.35rem, 2.4vw, 1.9rem);
+  font-weight: 800;
+  color: #4ade80;
+}
+
+/* Styled Upload Dropzone */
+.sq-dropzone {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.32rem;
+  padding: 1.25rem 1rem;
+  border: 1.5px dashed #d4c6ae;
+  border-radius: 0.85rem;
+  background: #fcfaf6;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms var(--ease-out);
+}
+.sq-dropzone:hover,
+.sq-dropzone.is-dragover {
+  border-color: var(--maroon);
+  background: #fdf6e7;
+  transform: translateY(-1px);
+}
+.sq-dropzone.has-file {
+  border-style: solid;
+  border-color: var(--green);
+  background: #f2faf5;
+}
+.sq-dropzone-input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.sq-dropzone-icon {
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 0.65rem;
+  background: #f3ebdb;
+  color: var(--maroon);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 0.15rem;
+}
+.sq-dropzone.has-file .sq-dropzone-icon {
+  background: #dcfce7;
+  color: var(--green);
+}
+.sq-dropzone-title {
+  font-size: 0.83rem;
+  font-weight: 700;
+  color: var(--ink);
+  word-break: break-word;
+}
+.sq-dropzone-sub {
+  font-size: 0.72rem;
+  color: var(--muted);
+}
+html[data-theme="dark"] .sq-dropzone {
+  background: #1c2029;
+  border-color: #323948;
+}
+html[data-theme="dark"] .sq-dropzone:hover,
+html[data-theme="dark"] .sq-dropzone.is-dragover {
+  border-color: #e0b14b;
+  background: #23252f;
+}
+html[data-theme="dark"] .sq-dropzone.has-file {
+  border-color: #34d399;
+  background: rgba(16, 185, 129, 0.1);
+}
+html[data-theme="dark"] .sq-dropzone-icon {
+  background: #262c38;
+  color: #f0c46c;
+}
+
+/* Tactile Toggle Switch (Application Settings) */
+.sq-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: transparent;
+  border: none;
+  padding: 0.2rem 0;
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.sq-switch-track {
+  position: relative;
+  width: 2.35rem;
+  height: 1.32rem;
+  border-radius: 999px;
+  background: #cbd5e1;
+  transition: background-color 200ms ease;
+  flex-shrink: 0;
+}
+.sq-switch-thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: calc(1.32rem - 4px);
+  height: calc(1.32rem - 4px);
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  transition: transform 240ms var(--ease-spring);
+}
+.sq-switch.is-on {
+  color: var(--green);
+}
+.sq-switch.is-on .sq-switch-track {
+  background: var(--green);
+}
+.sq-switch.is-on .sq-switch-thumb {
+  transform: translateX(1.03rem);
+}
+html[data-theme="dark"] .sq-switch-track {
+  background: #333b4a;
+}
+html[data-theme="dark"] .sq-switch.is-on {
+  color: #34d399;
+}
+html[data-theme="dark"] .sq-switch.is-on .sq-switch-track {
+  background: #10b981;
+}
+
+/* Anchored Public Portal Footer, Dismissible Toasts & Submit Loading State */
+.portal-footer {
+  border-top: 1px solid #e5dfd2;
+  background: rgba(255, 255, 255, 0.65);
+  margin-top: 2rem;
+}
+.portal-footer-inner {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 1.1rem 1.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1.25rem;
+  font-size: 0.76rem;
+  color: #786b64;
+}
+.portal-footer-inner strong {
+  color: var(--maroon);
+}
+html[data-theme="dark"] .portal-footer {
+  background: rgba(22, 25, 32, 0.75);
+  border-top-color: #262c38;
+}
+html[data-theme="dark"] .portal-footer-inner {
+  color: #9ca3af;
+}
+html[data-theme="dark"] .portal-footer-inner strong {
+  color: #f0c46c;
+}
+
+.sq-toast-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  transition: opacity 280ms ease, transform 280ms ease;
+}
+.sq-toast-banner.is-hiding {
+  opacity: 0;
+  transform: translateY(-6px);
+}
+.sq-toast-close {
+  background: transparent;
+  border: none;
+  font-size: 1.2rem;
+  line-height: 1;
+  color: inherit;
+  opacity: 0.65;
+  cursor: pointer;
+  padding: 0 0.25rem;
+}
+.sq-toast-close:hover {
+  opacity: 1;
+}
+
+@keyframes sqSpin {
+  to { transform: rotate(360deg); }
+}
+.btn.is-submitting,
+.welcome-cta-primary.is-submitting {
+  pointer-events: none;
+  opacity: 0.82;
+}
+.btn.is-submitting::after {
+  content: "";
+  width: 0.85em;
+  height: 0.85em;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: sqSpin 620ms linear infinite;
+  margin-left: 0.25rem;
+}

@@ -112,7 +112,7 @@ CHARTER_REQUIREMENTS_BY_CODE: dict[str, dict[str, Any]] = {
                 ],
             },
             {
-                "heading": "Additional for Non-Carmona Residents (Endorsement Letter OR any one listed document)",
+                "heading": "Additional for Non-Residents (Endorsement Letter OR any one listed document)",
                 "rows": [
                     _row("Endorsement Letter from City/Municipal PESO", "", "1 copy"),
                     _row("NBI Clearance", "1 copy", ""),
@@ -160,7 +160,7 @@ CHARTER_REQUIREMENTS_BY_CODE: dict[str, dict[str, Any]] = {
                     _row("Valid Business Permit and Licenses", "1 copy", ""),
                     _row("Certificate of No Pending Case", "1 copy", ""),
                     _row("Approved PhilJobNet Accreditation", "1 copy", ""),
-                    _row("Carmona PESO E-Plus Account Registration (Screenshot Proof)", "1 copy", ""),
+                    _row("PESO Online Portal Account Registration (Screenshot Proof)", "1 copy", ""),
                     _row("List of Clients with Deployment / Assignment Locations (For Agencies Only)", "1 copy", ""),
                     _row("DMW License (For Overseas Agencies Only)", "1 copy", ""),
                     _row("Approved Job Orders and Verified Manpower Request (For Overseas Agencies Only)", "1 copy", ""),
@@ -169,7 +169,7 @@ CHARTER_REQUIREMENTS_BY_CODE: dict[str, dict[str, Any]] = {
             },
         ],
         "notes": [
-            "Send the Employer Profile and Job Vacancy Details Form and other specified documents to peso@carmona.gov.ph."
+            "Send the Employer Profile and Job Vacancy Details Form and other specified documents to the official PESO email."
         ],
     },
     "D": {

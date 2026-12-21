@@ -3,10 +3,10 @@
      ========================================================================= -->
 <div class="form-stack">
   <!-- Period & Export Toolbar -->
-  <div class="card-cream">
+  <div class="card analytics-toolbar">
     <div class="flex-between">
-      <div class="flex-row">
-        <span style="font-size: 0.75rem; font-weight: 800; text-transform: uppercase; color: #761522;">Period:</span>
+      <div class="flex-row" style="gap: 0.4rem;">
+        <span class="mini-label" style="margin-right: 0.3rem;">Period</span>
         {% for p_key, p_lbl in [('daily','Daily'), ('weekly','Weekly'), ('monthly','Monthly'), ('yearly','Yearly'), ('all','All Time')] %}
         <a
           href="/admin?tab=analytics&period={{ p_key }}&year={{ selected_year }}"
@@ -15,24 +15,47 @@
         {% endfor %}
       </div>
 
-      <div class="flex-row">
-        <a href="/admin/export?format=csv&period={{ period }}&start_date={{ start_date }}&end_date={{ end_date }}&year={{ selected_year }}&rec_q={{ rec_q }}&rec_status={{ rec_status }}&rec_category={{ rec_category }}" class="btn btn-gold btn-sm">CSV</a>
-        <a href="/admin/export?format=xlsx&period={{ period }}&start_date={{ start_date }}&end_date={{ end_date }}&year={{ selected_year }}&rec_q={{ rec_q }}&rec_status={{ rec_status }}&rec_category={{ rec_category }}" class="btn btn-maroon btn-sm">Excel (.xlsx)</a>
-        <a href="/admin/export?format=pdf&period={{ period }}&start_date={{ start_date }}&end_date={{ end_date }}&year={{ selected_year }}&rec_q={{ rec_q }}&rec_status={{ rec_status }}&rec_category={{ rec_category }}" class="btn btn-green btn-sm">PDF</a>
+      <div class="flex-row" style="gap: 0.45rem;">
+        <a href="/admin/export?format=csv&period={{ period }}&start_date={{ start_date }}&end_date={{ end_date }}&year={{ selected_year }}&rec_q={{ rec_q }}&rec_status={{ rec_status }}&rec_category={{ rec_category }}" class="btn btn-outline btn-sm">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+          <span>CSV</span>
+        </a>
+        <a href="/admin/export?format=xlsx&period={{ period }}&start_date={{ start_date }}&end_date={{ end_date }}&year={{ selected_year }}&rec_q={{ rec_q }}&rec_status={{ rec_status }}&rec_category={{ rec_category }}" class="btn btn-maroon btn-sm">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="8" y1="13" x2="16" y2="17"></line>
+            <line x1="16" y1="13" x2="8" y2="17"></line>
+          </svg>
+          <span>Excel (.xlsx)</span>
+        </a>
+        <a href="/admin/export?format=pdf&period={{ period }}&start_date={{ start_date }}&end_date={{ end_date }}&year={{ selected_year }}&rec_q={{ rec_q }}&rec_status={{ rec_status }}&rec_category={{ rec_category }}" class="btn btn-green btn-sm">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="16" y1="13" x2="8" y2="13"></line>
+            <line x1="16" y1="17" x2="8" y2="17"></line>
+          </svg>
+          <span>PDF</span>
+        </a>
       </div>
     </div>
 
     <!-- Custom Date Range & Year Selector -->
-    <form method="get" action="/admin" class="flex-row" style="margin-top: 0.85rem;">
+    <form method="get" action="/admin" class="flex-row analytics-range-bar">
       <input type="hidden" name="tab" value="analytics" />
       <input type="hidden" name="period" value="custom" />
-      <label style="font-size: 0.78rem; font-weight: 700;">From:</label>
+      <label class="mini-label">From</label>
       <input type="date" name="start_date" value="{{ start_date }}" class="input" style="width: 155px;" />
-      <label style="font-size: 0.78rem; font-weight: 700;">To:</label>
+      <label class="mini-label">To</label>
       <input type="date" name="end_date" value="{{ end_date }}" class="input" style="width: 155px;" />
       <button type="submit" class="btn btn-outline btn-sm">Apply Range</button>
-      <span style="margin-left: auto; font-size: 0.8rem; font-weight: 700; color: #761522;">
-        Showing: {{ period_label }}
+      <span class="analytics-showing-pill">
+        Showing: <strong>{{ period_label }}</strong>
         {% if selected_year in archived_year_set and period == 'yearly' %}
           <span class="status-badge status-CANCELLED">LOCKED ARCHIVE (READ-ONLY)</span>
         {% endif %}
@@ -43,21 +66,21 @@
   <!-- 7 KPI Tiles -->
   {% if metrics %}
   <div class="kpi-grid">
-    <div class="kpi-tile">
+    <div class="kpi-tile kpi-accent-maroon">
       <div class="kpi-label">Total Applicants</div>
       <div class="kpi-value">{{ metrics.total_tickets }}</div>
     </div>
-    <div class="kpi-tile">
+    <div class="kpi-tile kpi-accent-green">
       <div class="kpi-label">Completed</div>
-      <div class="kpi-value" style="color: #0d4a27;">{{ metrics.completed_tickets }}</div>
+      <div class="kpi-value">{{ metrics.completed_tickets }}</div>
     </div>
-    <div class="kpi-tile">
+    <div class="kpi-tile kpi-accent-slate">
       <div class="kpi-label">Cancelled / Voided</div>
-      <div class="kpi-value" style="color: #be123c;">{{ metrics.cancelled_tickets }}</div>
+      <div class="kpi-value">{{ metrics.cancelled_tickets }}</div>
     </div>
-    <div class="kpi-tile">
+    <div class="kpi-tile kpi-accent-amber">
       <div class="kpi-label">Skipped</div>
-      <div class="kpi-value">{{ metrics.skipped_tickets }} ({{ metrics.skip_rate_pct }}%)</div>
+      <div class="kpi-value">{{ metrics.skipped_tickets }} <span style="font-size: 0.9rem; font-weight: 600;">({{ metrics.skip_rate_pct }}%)</span></div>
     </div>
     <div class="kpi-tile">
       <div class="kpi-label">Avg Wait Time</div>
@@ -69,7 +92,7 @@
     </div>
     <div class="kpi-tile" style="grid-column: span 2;">
       <div class="kpi-label">Top Requested Service</div>
-      <div style="margin-top: 0.35rem; font-size: 0.95rem; font-weight: 800; color: #761522;">
+      <div class="top-service-val">
         {{ metrics.top_service }}
       </div>
     </div>
@@ -79,22 +102,41 @@
   <div class="charts-grid">
     <!-- 1. Line Chart (Arrival / Daily Trend) -->
     <div class="card">
-      <h3 style="margin: 0 0 0.6rem; font-size: 0.92rem; color: #761522;">Applicant Volume Trend (Line)</h3>
-      <svg viewBox="0 0 360 150" style="width: 100%; height: 155px; overflow: visible;">
-        <line x1="20" y1="125" x2="340" y2="125" stroke="#cbd5e1" stroke-width="1" />
+      <h3 class="chart-card-title">Applicant Volume Trend (Line)</h3>
+      <svg viewBox="0 0 360 150" class="editorial-chart-svg" style="width: 100%; height: 160px; overflow: visible;">
+        <defs>
+          <linearGradient id="sqTrendGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="var(--chart-line)" stop-opacity="0.22" />
+            <stop offset="100%" stop-color="var(--chart-line)" stop-opacity="0.0" />
+          </linearGradient>
+        </defs>
+        <line x1="20" y1="35" x2="340" y2="35" class="chart-gridline" stroke-dasharray="3 3" />
+        <line x1="20" y1="65" x2="340" y2="65" class="chart-gridline" stroke-dasharray="3 3" />
+        <line x1="20" y1="95" x2="340" y2="95" class="chart-gridline" stroke-dasharray="3 3" />
+        <line x1="20" y1="125" x2="340" y2="125" class="chart-axisline" />
         {% if metrics.trend_svg_polyline %}
+        {% if metrics.trend_points | length >= 2 %}
+        <polygon
+          fill="url(#sqTrendGrad)"
+          class="chart-area-fill"
+          points="{{ metrics.trend_points[0].x }},125 {{ metrics.trend_svg_polyline }} {{ metrics.trend_points[-1].x }},125"
+        />
+        {% endif %}
         <polyline
           fill="none"
-          stroke="#761522"
-          stroke-width="3"
+          class="chart-line-path"
+          pathLength="1"
+          stroke-width="2.75"
           stroke-linecap="round"
           stroke-linejoin="round"
           points="{{ metrics.trend_svg_polyline }}"
         />
         {% for pt in metrics.trend_points %}
-        <circle cx="{{ pt.x }}" cy="{{ pt.y }}" r="3.5" fill="#c49a28" />
+        <circle cx="{{ pt.x }}" cy="{{ pt.y }}" r="4" class="chart-point">
+          <title>{{ pt.label }}{% if pt.value is defined %}: {{ pt.value }}{% endif %}</title>
+        </circle>
         {% if loop.index0 % 2 == 0 or metrics.trend_points | length <= 7 %}
-        <text x="{{ pt.x }}" y="142" text-anchor="middle" font-size="9" fill="#64748b">{{ pt.label }}</text>
+        <text x="{{ pt.x }}" y="142" text-anchor="middle" font-size="9" class="chart-tick-label">{{ pt.label }}</text>
         {% endif %}
         {% endfor %}
         {% endif %}
@@ -103,10 +145,10 @@
 
     <!-- 2. Donut Chart (Status Distribution) -->
     <div class="card">
-      <h3 style="margin: 0 0 0.6rem; font-size: 0.92rem; color: #761522;">Queue Status Breakdown (Donut)</h3>
-      <div class="flex-row" style="gap: 1.2rem; align-items: center;">
-        <svg viewBox="0 0 110 110" style="width: 120px; height: 120px; flex-shrink: 0;">
-          <circle cx="55" cy="55" r="42" fill="none" stroke="#e2e8f0" stroke-width="16" />
+      <h3 class="chart-card-title">Queue Status Breakdown (Donut)</h3>
+      <div class="flex-row" style="gap: 1.25rem; align-items: center;">
+        <svg viewBox="0 0 110 110" class="donut-svg" style="width: 122px; height: 122px; flex-shrink: 0;">
+          <circle cx="55" cy="55" r="42" fill="none" class="chart-track-ring" stroke-width="15" />
           {% for seg in metrics.donut_segments %}
           {% if seg.count > 0 %}
           <circle
@@ -114,26 +156,29 @@
             cy="55"
             r="42"
             fill="none"
+            class="donut-seg"
             stroke="{{ seg.color }}"
-            stroke-width="16"
+            stroke-width="15"
             stroke-dasharray="{{ seg.dasharray }}"
             stroke-dashoffset="{{ seg.dashoffset }}"
             transform="rotate(-90 55 55)"
-          />
+          >
+            <title>{{ seg.label }}: {{ seg.count }} ({{ seg.pct }}%)</title>
+          </circle>
           {% endif %}
           {% endfor %}
-          <text x="55" y="59" text-anchor="middle" font-size="14" font-weight="800" fill="#761522">
+          <text x="55" y="59" text-anchor="middle" font-size="15" font-weight="800" class="chart-center-num">
             {{ metrics.total_tickets }}
           </text>
         </svg>
         <div style="flex: 1; font-size: 0.8rem;">
           {% for seg in metrics.donut_segments %}
-          <div class="flex-between" style="margin-bottom: 0.35rem;">
-            <span>
+          <div class="flex-between" style="margin-bottom: 0.4rem;">
+            <span style="display: inline-flex; align-items: center; gap: 0.45rem;">
               <span style="display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: {{ seg.color }};"></span>
-              {{ seg.label }}
+              <span>{{ seg.label }}</span>
             </span>
-            <strong>{{ seg.count }} ({{ seg.pct }}%)</strong>
+            <strong class="qnum-mono">{{ seg.count }} ({{ seg.pct }}%)</strong>
           </div>
           {% endfor %}
         </div>
@@ -142,15 +187,15 @@
 
     <!-- 3. Bar Chart (Volume by Service Category) -->
     <div class="card">
-      <h3 style="margin: 0 0 0.65rem; font-size: 0.92rem; color: #761522;">Volume by PESO Service (Bar)</h3>
+      <h3 class="chart-card-title">Volume by PESO Service (Bar)</h3>
       {% if metrics.by_category %}
-      <div style="display: flex; flex-direction: column; gap: 0.55rem;">
+      <div style="display: flex; flex-direction: column; gap: 0.6rem;">
         {% for row in metrics.by_category[:7] %}
         {% set width_pct = ((row.total / metrics.max_category_total) * 100) | round(1) %}
         <div>
-          <div class="flex-between" style="font-size: 0.76rem; font-weight: 700;">
+          <div class="flex-between" style="font-size: 0.77rem; font-weight: 700;">
             <span>{{ row.category_name[:42] }}</span>
-            <span>{{ row.total }}</span>
+            <span class="qnum-mono">{{ row.total }}</span>
           </div>
           <div class="bar-track">
             <div class="bar-fill" style="width: {{ width_pct }}%;"></div>
@@ -159,33 +204,33 @@
         {% endfor %}
       </div>
       {% else %}
-      <p style="font-size: 0.82rem; color: #64748b;">No records in selected period.</p>
+      <p style="font-size: 0.82rem; color: var(--muted);">No records in selected period.</p>
       {% endif %}
     </div>
 
     <!-- 4. Heatmap (Day of Week x Arrival Hour) -->
     <div class="card">
-      <h3 style="margin: 0 0 0.65rem; font-size: 0.92rem; color: #761522;">Peak Arrival Heatmap (Day × Hour)</h3>
+      <h3 class="chart-card-title">Peak Arrival Heatmap (Day × Hour)</h3>
       <div style="overflow-x: auto;">
         <table class="heatmap-table">
           <thead>
             <tr>
               <th></th>
               {% for hr in metrics.heatmap.hours %}
-              <th style="color: #64748b; font-weight: 600;">{{ '%02d'|format(hr) }}</th>
+              <th style="color: var(--muted); font-weight: 600;">{{ '%02d'|format(hr) }}</th>
               {% endfor %}
             </tr>
           </thead>
           <tbody>
             {% for d_idx in range(7) %}
             <tr>
-              <td style="font-weight: 700; color: #64748b; padding-right: 4px;">{{ metrics.heatmap.days[d_idx] }}</td>
+              <td style="font-weight: 700; color: var(--muted); padding-right: 4px;">{{ metrics.heatmap.days[d_idx] }}</td>
               {% for h_idx in range(metrics.heatmap.hours | length) %}
                 {% set val = metrics.heatmap.grid[d_idx][h_idx] %}
-                {% set alpha = (0.12 + (val / metrics.heatmap.max) * 0.88) | round(2) if val > 0 else 0 %}
+                {% set alpha = (0.14 + (val / metrics.heatmap.max) * 0.86) | round(2) if val > 0 else 0 %}
                 <td
-                  class="heatmap-cell"
-                  style="background: {% if val > 0 %}rgba(118, 21, 34, {{ alpha }}){% else %}#f1f5f9{% endif %}; color: {% if alpha > 0.55 %}#fff{% else %}#475569{% endif %};"
+                  class="heatmap-cell {% if val == 0 %}heatmap-cell-empty{% endif %}"
+                  {% if val > 0 %}style="background: rgba(var(--heatmap-rgb), {{ alpha }}); color: {{ '#fff' if alpha > 0.52 else 'var(--ink)' }};"{% endif %}
                   title="{{ metrics.heatmap.days[d_idx] }} {{ '%02d:00'|format(metrics.heatmap.hours[h_idx]) }}: {{ val }}"
                 >{{ val if val > 0 else '' }}</td>
               {% endfor %}
@@ -201,7 +246,7 @@
   <!-- Searchable Database Records Table -->
   <div class="card form-stack">
     <div class="flex-between">
-      <h3 style="margin: 0; font-size: 1rem; color: #761522;">Historical Database Records</h3>
+      <h3 class="section-title-clean">Historical Database Records</h3>
       <form method="get" action="/admin" class="flex-row">
         <input type="hidden" name="tab" value="analytics" />
         <input type="hidden" name="period" value="{{ period }}" />
@@ -238,7 +283,7 @@
         <tbody>
           {% for r in db_records %}
           <tr>
-            <td style="font-weight: 800;">{{ r.queue_number | qnum }}</td>
+            <td class="qnum-mono" style="font-weight: 800;">{{ r.queue_number | qnum }}</td>
             <td>
               {{ r.queue_date }}
               {% if (r.queue_date[:4] | int) in archived_year_set %}
@@ -277,7 +322,9 @@
         method="post"
         action="/admin/archive-year"
         class="flex-row"
-        onsubmit="return confirm('Lock this reporting year as a permanent Read-Only Archive? Records remain viewable and exportable.')"
+        data-confirm-title="Lock Reporting Year as Read-Only?"
+        data-confirm-body="This permanently locks the selected reporting year as a Read-Only Archive. All records remain viewable and exportable."
+        data-confirm-cta="Lock Archive"
       >
         <input type="number" name="year" value="{{ current_year - 1 }}" max="{{ current_year - 1 }}" min="2020" required class="input" style="width: 105px; font-weight: 800;" />
         <input type="text" name="notes" placeholder="Optional rollover note..." class="input" style="width: 210px;" />

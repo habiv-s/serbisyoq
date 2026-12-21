@@ -361,7 +361,13 @@
               </button>
             </form>
 
-            <form method="post" action="/admin/counters/{{ c.id }}/configure" onsubmit="return confirm('Remove Counter {{ c.counter_number }} from active counters?')">
+            <form
+              method="post"
+              action="/admin/counters/{{ c.id }}/configure"
+              data-confirm-title="Remove Counter {{ c.counter_number }}?"
+              data-confirm-body="Counter {{ c.counter_number }} will be hidden from active counters and the Live TV Monitor until added again."
+              data-confirm-cta="Remove Counter"
+            >
               <input type="hidden" name="return_tab" value="supervisor" />
               <input type="hidden" name="is_configured" value="0" />
               <button type="submit" class="btn btn-outline btn-sm" style="color: #be123c;" title="Remove Counter">
@@ -526,7 +532,13 @@
                   </button>
                 </form>
 
-                <form method="post" action="/admin/supervisor/staff/{{ u.id }}/delete" onsubmit="return confirm('Remove staff account {{ u.username }}?')">
+                <form
+                  method="post"
+                  action="/admin/supervisor/staff/{{ u.id }}/delete"
+                  data-confirm-title="Remove Staff Account ({{ u.username }})?"
+                  data-confirm-body="This counter staff login will be permanently deleted. Historical ticket records remain intact."
+                  data-confirm-cta="Remove Account"
+                >
                   <input type="hidden" name="return_tab" value="supervisor" />
                   <button type="submit" class="btn btn-danger btn-sm">Remove</button>
                 </form>

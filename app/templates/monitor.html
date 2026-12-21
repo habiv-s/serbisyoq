@@ -139,6 +139,19 @@
           <span class="monitor-dot"></span>
         </div>
       {% endif %}
+
+      <!-- Live "Now Calling" Spotlight Callout Overlay -->
+      <div id="monitor-spotlight-toast" class="monitor-spotlight" aria-live="assertive" hidden>
+        <span class="monitor-spotlight-kicker">Now Calling</span>
+        <div class="monitor-spotlight-main">
+          <span id="monitor-spotlight-num" class="monitor-spotlight-num">---</span>
+          <svg class="monitor-spotlight-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+            <polyline points="12 5 19 12 12 19"></polyline>
+          </svg>
+          <span id="monitor-spotlight-counter" class="monitor-spotlight-counter">Counter —</span>
+        </div>
+      </div>
     </section>
 
     <section

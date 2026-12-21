@@ -1,5 +1,5 @@
 -- SerbisyoQ Seed Data (SQLite)
--- Office of the City Public Employment Service Manager (PESO) - Carmona, Cavite
+-- Public Employment Service Office (PESO)
 -- Citizen's Charter (2026): Clean descriptions, structured document checklists, and counter assignments
 
 -- Counter slots 1..4 start unconfigured (0 active counters initially until Supervisor adds them)
@@ -33,7 +33,7 @@ VALUES
 (
     'L',
     'Employer Application for Local Recruitment Activity (LRA)',
-    'Permit and scheduling for companies conducting in-house or barangay local recruitment in Carmona.',
+    'Permit and scheduling for companies conducting in-house or barangay local recruitment locally.',
     276, '4 hours, 36 minutes',
     '[
         "For Accredited Company / Agency:",
@@ -75,7 +75,7 @@ VALUES
         "Required for All Applicants:",
         "Bio-data, Resume, or CV (1 original copy) — Applicant",
         "Duly Accomplished NSRP Form (1 original copy) — City PESO Office",
-        "Additional if Non-Carmona Resident (Endorsement Letter from home PESO, OR any ONE below):",
+        "Additional if Non-Resident (Endorsement Letter from home PESO, OR any ONE below):",
         "NBI Clearance (1 photocopy) — NBI",
         "Police Clearance (1 photocopy) — PNP",
         "Barangay Clearance (1 photocopy) — Applicant''s Barangay Hall",
@@ -88,7 +88,7 @@ VALUES
 (
     'K',
     'Kasama Ka, Kabataan Application',
-    'Registration and intake for Carmona youth employment under the Kasama Ka, Kabataan program.',
+    'Registration and intake for local youth employment under the Kasama Ka, Kabataan program.',
     132, '2 hours, 12 minutes',
     '[
         "Kasama Ka, Kabataan Online Application Form — City PESO Kiosk",
@@ -114,12 +114,12 @@ VALUES
     '[
         "Core Requirements (All Employers):",
         "Letter of Intent addressed to City PESO Manager Edwin E. Tolentino (1 original or e-mail) — Applicant",
-        "Employer Profile & Job Vacancy Form OCPESM.FRM.002 (via peso@carmona.gov.ph) — City PESO Office",
+        "Employer Profile & Job Vacancy Form OCPESM.FRM.002 (via official PESO email) — City PESO Office",
         "Updated Company / Agency Profile (1 photocopy or e-mail) — Applicant",
         "Valid Business Permit & Licenses (1 photocopy or e-mail) — Issuing LGU / Government Office",
         "Certificate of No Pending Case (1 photocopy or e-mail) — DOLE",
-        "Approved PhilJobNet Accreditation (via peso@carmona.gov.ph) — PhilJobNet Portal",
-        "Carmona PESO E-Plus Registration Screenshot (via peso@carmona.gov.ph) — Carmona PESO E-Plus Portal",
+        "Approved PhilJobNet Accreditation (via official PESO email) — PhilJobNet Portal",
+        "PESO Online Portal Registration Screenshot (via official PESO email) — PESO Online Portal",
         "Additional for Local & Overseas Agencies:",
         "List of Clients with Deployment Locations (1 photocopy or e-mail) — Agency",
         "DMW License, Approved Job Orders & Certificate of Good Standing (for overseas agencies) — DMW"

@@ -152,8 +152,25 @@
         </div>
       </div>
       <div>
-        <label class="field-label">File (JPG, PNG, WebP, GIF, MP4, WebM, OGG)</label>
-        <input type="file" name="file" required accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/ogg" class="input" />
+        <label class="field-label">Media File</label>
+        <label class="sq-dropzone" data-dropzone>
+          <input
+            type="file"
+            name="file"
+            required
+            accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/ogg"
+            class="sq-dropzone-input"
+          />
+          <span class="sq-dropzone-icon" aria-hidden="true">
+            <svg class="ui-ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+          </span>
+          <span class="sq-dropzone-title" data-dropzone-label>Click or drag an image or video here</span>
+          <span class="sq-dropzone-sub">JPG, PNG, WebP, GIF, MP4, WebM, OGG</span>
+        </label>
       </div>
       <button type="submit" class="btn btn-maroon" style="width: 100%;">Add File to Draft Playlist</button>
     </form>
@@ -246,7 +263,13 @@
             <td style="text-align: right;">
               <div class="flex-row" style="justify-content: flex-end; gap: 0.3rem;">
                 <button form="pl-form-{{ item.id }}" type="submit" class="btn btn-maroon btn-sm">Save</button>
-                <form method="post" action="/admin/display/media/{{ item.id }}/delete" onsubmit="return confirm('Remove this media item from the draft playlist?')">
+                <form
+                  method="post"
+                  action="/admin/display/media/{{ item.id }}/delete"
+                  data-confirm-title="Remove Media Item?"
+                  data-confirm-body="Remove “{{ item.title }}” from the draft playlist?"
+                  data-confirm-cta="Remove Item"
+                >
                   <button type="submit" class="btn btn-danger btn-sm">Delete</button>
                 </form>
               </div>

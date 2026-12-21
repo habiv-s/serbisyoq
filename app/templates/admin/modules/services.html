@@ -116,8 +116,15 @@
             <td>
               <form method="post" action="/admin/services/{{ cat.id }}/toggle">
                 <input type="hidden" name="field" value="is_active" />
-                <button type="submit" class="btn btn-sm {% if cat.is_active %}btn-gold{% else %}btn-outline{% endif %}">
-                  {{ 'Active' if cat.is_active else 'Inactive' }}
+                <button
+                  type="submit"
+                  class="sq-switch {% if cat.is_active %}is-on{% endif %}"
+                  role="switch"
+                  aria-checked="{{ 'true' if cat.is_active else 'false' }}"
+                  title="{{ 'Disable service' if cat.is_active else 'Enable service' }}"
+                >
+                  <span class="sq-switch-track"><span class="sq-switch-thumb"></span></span>
+                  <span class="sq-switch-label">{{ 'Active' if cat.is_active else 'Inactive' }}</span>
                 </button>
               </form>
             </td>
@@ -149,7 +156,13 @@
                   Protected
                 </button>
                 {% else %}
-                <form method="post" action="/admin/services/{{ cat.id }}/delete" onsubmit="return confirm('Delete unused service {{ cat.name }}?')">
+                <form
+                  method="post"
+                  action="/admin/services/{{ cat.id }}/delete"
+                  data-confirm-title="Delete Unused Service?"
+                  data-confirm-body="Permanently delete “{{ cat.name }}” from the PESO service catalog?"
+                  data-confirm-cta="Delete Service"
+                >
                   <button type="submit" class="btn btn-danger btn-sm">Delete</button>
                 </form>
                 {% endif %}

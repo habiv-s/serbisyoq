@@ -206,8 +206,27 @@
     </header>
 
     <main class="admin-content">
+      <!-- Universal Styled Confirmation Dialog (replaces browser confirm() popups) -->
+      <dialog id="sq-confirm-dialog" class="sq-dialog">
+        <h3 id="sq-confirm-title" class="section-title-clean" style="font-size: 1.35rem;">Confirm Action?</h3>
+        <p id="sq-confirm-body" style="margin: 0.55rem 0 1.35rem; font-size: 0.86rem; color: var(--muted); line-height: 1.55;"></p>
+        <div class="flex-row" style="justify-content: flex-end; gap: 0.55rem;">
+          <button type="button" class="btn btn-outline btn-sm" id="sq-confirm-cancel">Cancel</button>
+          <button type="button" class="btn btn-danger btn-sm" id="sq-confirm-accept">Confirm</button>
+        </div>
+      </dialog>
+
       {% if status_message %}
-      <div class="alert-info">{{ status_message }}</div>
+      <div class="alert-info sq-toast-banner" data-auto-toast>
+        <span style="display: inline-flex; align-items: center; gap: 0.55rem;">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+            <polyline points="22 4 12 14.01 9 11.01"></polyline>
+          </svg>
+          <span>{{ status_message }}</span>
+        </span>
+        <button type="button" class="sq-toast-close" aria-label="Dismiss notification" onclick="this.closest('.sq-toast-banner').remove()">&times;</button>
+      </div>
       {% endif %}
       {% if error_message %}
       <div class="alert-error">{{ error_message }}</div>

@@ -221,6 +221,89 @@
   }
 
 
+  // Universal styled confirmation modal + auto-dismiss toasts + dropzones + submit guard
+  const confirmDlg = document.getElementById("sq-confirm-dialog");
+  if (confirmDlg) {
+    let pendingForm = null;
+    const titleEl = document.getElementById("sq-confirm-title");
+    const bodyEl = document.getElementById("sq-confirm-body");
+    const acceptBtn = document.getElementById("sq-confirm-accept");
+    const cancelBtn = document.getElementById("sq-confirm-cancel");
+
+    document.querySelectorAll("form[data-confirm-title]").forEach((form) => {
+      form.addEventListener("submit", (e) => {
+        if (form.dataset.confirmed === "1") {
+          form.dataset.confirmed = "";
+          return;
+        }
+        e.preventDefault();
+        pendingForm = form;
+        if (titleEl) titleEl.textContent = form.dataset.confirmTitle || "Confirm Action?";
+        if (bodyEl) bodyEl.textContent = form.dataset.confirmBody || "";
+        if (acceptBtn) acceptBtn.textContent = form.dataset.confirmCta || "Confirm";
+        confirmDlg.showModal();
+      });
+    });
+
+    if (cancelBtn) {
+      cancelBtn.addEventListener("click", () => {
+        pendingForm = null;
+        confirmDlg.close();
+      });
+    }
+    if (acceptBtn) {
+      acceptBtn.addEventListener("click", () => {
+        if (!pendingForm) return;
+        const f = pendingForm;
+        pendingForm = null;
+        confirmDlg.close();
+        f.dataset.confirmed = "1";
+        if (f.requestSubmit) f.requestSubmit();
+        else f.submit();
+      });
+    }
+  }
+
+  document.querySelectorAll("[data-auto-toast]").forEach((toast) => {
+    setTimeout(() => {
+      toast.classList.add("is-hiding");
+      setTimeout(() => toast.remove(), 320);
+    }, 6000);
+  });
+
+  document.querySelectorAll("[data-dropzone]").forEach((zone) => {
+    const fileInput = zone.querySelector('input[type="file"]');
+    const labelEl = zone.querySelector("[data-dropzone-label]");
+    if (!fileInput || !labelEl) return;
+    const syncName = () => {
+      const f = fileInput.files && fileInput.files[0];
+      if (f) {
+        labelEl.textContent = f.name;
+        zone.classList.add("has-file");
+      }
+    };
+    fileInput.addEventListener("change", syncName);
+    ["dragenter", "dragover"].forEach((evName) =>
+      zone.addEventListener(evName, (e) => {
+        e.preventDefault();
+        zone.classList.add("is-dragover");
+      })
+    );
+    ["dragleave", "drop"].forEach((evName) =>
+      zone.addEventListener(evName, () => zone.classList.remove("is-dragover"))
+    );
+  });
+
+  document.querySelectorAll("form").forEach((form) => {
+    form.addEventListener("submit", (e) => {
+      if (e.defaultPrevented) return;
+      const submitter = e.submitter || form.querySelector('button[type="submit"]');
+      if (submitter && !submitter.classList.contains("sq-switch")) {
+        submitter.classList.add("is-submitting");
+      }
+    });
+  });
+
   // Live Date / Time Clock
   function fmtDate(d, fmt) {
     const yyyy = d.getFullYear();
@@ -556,6 +639,26 @@
             })
             .join("");
         }
+      }
+
+      let spotlightTimer = null;
+      const spotlightEl = document.getElementById("monitor-spotlight-toast");
+      const spotlightNum = document.getElementById("monitor-spotlight-num");
+      const spotlightCounter = document.getElementById("monitor-spotlight-counter");
+      if (calledPayload && spotlightEl && spotlightNum && spotlightCounter) {
+        spotlightNum.textContent = calledPayload.display_number || "";
+        spotlightCounter.textContent = calledPayload.short_counter || calledPayload.counter || "";
+        spotlightEl.hidden = false;
+        spotlightEl.classList.remove("is-visible");
+        void spotlightEl.offsetWidth;
+        spotlightEl.classList.add("is-visible");
+        clearTimeout(spotlightEl._hideTimer);
+        spotlightEl._hideTimer = setTimeout(() => {
+          spotlightEl.classList.remove("is-visible");
+          setTimeout(() => {
+            if (!spotlightEl.classList.contains("is-visible")) spotlightEl.hidden = true;
+          }, 360);
+        }, 9000);
       }
 
       const bannerEl = document.getElementById("monitor-live-banner");

@@ -144,6 +144,26 @@ def init_db() -> None:
 
         conn.executescript(SEED_PATH.read_text(encoding="utf-8"))
 
+        # Scrub legacy Carmona/Cavite branding from pre-existing SQLite databases
+        conn.execute(
+            """UPDATE monitor_settings
+               SET announcement_text = REPLACE(REPLACE(announcement_text, 'City PESO Carmona, Cavite', 'PESO'), 'City PESO Carmona', 'PESO'),
+                   draft_announcement = REPLACE(REPLACE(draft_announcement, 'City PESO Carmona, Cavite', 'PESO'), 'City PESO Carmona', 'PESO')
+               WHERE announcement_text LIKE '%Carmona%' OR draft_announcement LIKE '%Carmona%'"""
+        )
+        conn.execute(
+            """UPDATE service_categories
+               SET description = REPLACE(REPLACE(description, ' in Carmona.', ' locally.'), 'Carmona ', 'local '),
+                   required_docs = REPLACE(
+                       REPLACE(
+                           REPLACE(required_docs, 'Non-Carmona Resident', 'Non-Resident'),
+                           'Carmona PESO E-Plus', 'PESO Online Portal'
+                       ),
+                       'peso@carmona.gov.ph', 'official PESO email'
+                   )
+               WHERE description LIKE '%Carmona%' OR required_docs LIKE '%Carmona%' OR required_docs LIKE '%carmona%'"""
+        )
+
         # Ensure single Supervisor account (separate from the 4 Staff Counter accounts)
         existing_admin = conn.execute(
             "SELECT id FROM staff_users WHERE role = 'ADMIN' ORDER BY id ASC LIMIT 1"
