@@ -50,13 +50,25 @@
   {% endif %}
 
   <!-- Top Tabs: Application Form | Track Queue Number -->
-  <div class="tab-switcher">
-    <a href="/portal?tab=apply" class="tab-btn {% if active_tab == 'apply' %}active{% endif %}">
-      Application Form
-    </a>
-    <a href="/portal?tab=search" class="tab-btn {% if active_tab == 'search' %}active{% endif %}">
-      Track Queue Number
-    </a>
+  <div class="tab-switcher-wrap">
+    <div class="tab-switcher">
+      <a href="/portal?tab=apply" class="tab-btn {% if active_tab == 'apply' %}active{% endif %}">
+        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+          <line x1="16" y1="13" x2="8" y2="13"></line>
+          <line x1="16" y1="17" x2="8" y2="17"></line>
+        </svg>
+        <span>Application Form</span>
+      </a>
+      <a href="/portal?tab=search" class="tab-btn {% if active_tab == 'search' %}active{% endif %}">
+        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <span>Track Queue Number</span>
+      </a>
+    </div>
   </div>
 
   {% if error %}
@@ -68,49 +80,115 @@
        ======================================================================= -->
   {% if active_tab == 'apply' %}
     {% if step == 'welcome' %}
-    <section class="welcome-card">
-      <div class="welcome-hero">
-        <span class="pill-eyebrow">Public Employment Service Office (PESO)</span>
-        <h1>Welcome to SerbisyoQ</h1>
-        <p>
-          Digital queue registration for PESO Citizen's Charter services—with document checklists and live SMS &amp; Email updates.
-        </p>
-      </div>
-      <div class="welcome-body">
-        <div class="steps-grid">
-          <div class="step-tile">
-            <h3>Step 1 • Enter Details</h3>
-            <p>Provide your contact details, complete address, and select your purpose of visit.</p>
-          </div>
-          <div class="step-tile">
-            <h3>Step 2 • Verify Requirements</h3>
-            <p>Check the Citizen's Charter document list before confirming your slot.</p>
-          </div>
-          <div class="step-tile">
-            <h3>Step 3 • Get Queue Ticket</h3>
-            <p>Receive your queue number and get notified automatically when it is your turn.</p>
+    <section class="welcome-editorial">
+      <div class="welcome-editorial-main">
+        <div>
+          <span class="civic-kicker">Public Employment Service Office</span>
+          <h1 class="welcome-editorial-title">Welcome to SerbisyoQ</h1>
+          <p class="welcome-editorial-lead">
+            Digital queue registration for PESO Citizen's Charter services—with document checklists and live SMS &amp; Email updates.
+          </p>
+
+          <div class="welcome-editorial-actions">
+            <a href="/portal?step=form" class="welcome-cta-primary">
+              <span>Start Application</span>
+              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+              </svg>
+            </a>
+            {% if saved_details and saved_details.ticket %}
+            <a href="/portal?ticket={{ saved_details.ticket.queue_number }}" class="btn btn-cream-outline">
+              <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"></path>
+                <path d="M13 5v2"></path>
+                <path d="M13 17v2"></path>
+                <path d="M13 11v2"></path>
+              </svg>
+              <span>View Active Ticket ({{ saved_details.ticket.queue_number | qnum }})</span>
+            </a>
+            {% endif %}
           </div>
         </div>
 
-        <div class="flex-row" style="justify-content: center; margin-top: 1.8rem;">
-          <a href="/portal?step=form" class="btn btn-maroon btn-lg">
-            Start Application &rarr;
-          </a>
-          {% if saved_details and saved_details.ticket %}
-          <a href="/portal?ticket={{ saved_details.ticket.queue_number }}" class="btn btn-cream-outline">
-            View My Active Ticket ({{ saved_details.ticket.queue_number | qnum }})
-          </a>
-          {% endif %}
+        <div class="welcome-trust-strip">
+          <div class="trust-item">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+            <span>Citizen's Charter verified checklists</span>
+          </div>
+          <div class="trust-item">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10"></circle>
+              <polyline points="12 6 12 12 16 14"></polyline>
+            </svg>
+            <span>Live counter &amp; position tracking</span>
+          </div>
+          <div class="trust-item">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+              <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            </svg>
+            <span>Instant SMS &amp; Email turn alerts</span>
+          </div>
         </div>
       </div>
+
+      <aside class="welcome-editorial-aside" aria-label="Application process overview">
+        <div class="aside-ledger-head">
+          <span class="aside-ledger-label">How It Works</span>
+          <span class="aside-ledger-tag">3 STEPS</span>
+        </div>
+        <ol class="civic-steps-list">
+          <li class="civic-step-item">
+            <span class="civic-step-num">01</span>
+            <div>
+              <h3>Enter Details</h3>
+              <p>Provide your contact details, complete address, and select your purpose of visit.</p>
+            </div>
+          </li>
+          <li class="civic-step-item">
+            <span class="civic-step-num">02</span>
+            <div>
+              <h3>Verify Requirements</h3>
+              <p>Check the Citizen's Charter document list before confirming your slot.</p>
+            </div>
+          </li>
+          <li class="civic-step-item">
+            <span class="civic-step-num">03</span>
+            <div>
+              <h3>Get Queue Ticket</h3>
+              <p>Receive your queue number and get notified automatically when it is your turn.</p>
+            </div>
+          </li>
+        </ol>
+      </aside>
     </section>
 
     {% elif step == 'form' %}
-    <section class="card">
-      <div class="flex-between" style="border-bottom: 1px solid #e2e8f0; padding-bottom: 1rem; margin-bottom: 1.5rem;">
+    <nav class="portal-stepper" aria-label="Application steps">
+      <div class="stepper-node is-active">
+        <span class="stepper-num">01</span>
+        <span>Application Details</span>
+      </div>
+      <div class="stepper-node">
+        <span class="stepper-num">02</span>
+        <span>Review &amp; Requirements</span>
+      </div>
+      <div class="stepper-node">
+        <span class="stepper-num">03</span>
+        <span>Queue Ticket</span>
+      </div>
+    </nav>
+
+    <section class="portal-editorial-card">
+      <div class="portal-card-head">
         <div>
-          <h2 style="margin: 0; font-size: 1.35rem; color: #761522;">PESO Service Application</h2>
-          <p style="margin: 0.25rem 0 0; font-size: 0.82rem; color: #64748b;">
+          <span class="civic-kicker">Step 01 • Registration</span>
+          <h2 class="portal-card-title">PESO Service Application</h2>
+          <p class="portal-card-sub">
             Fill out your applicant details, complete address, and select your purpose of visit below.
           </p>
         </div>
@@ -137,7 +215,13 @@
       <form method="post" action="/portal/review" class="form-stack">
         <!-- Section 1: Personal & Contact Information -->
         <div class="portal-section-box">
-          <div class="portal-section-heading">1. Applicant &amp; Contact Details</div>
+          <div class="portal-section-heading">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+              <circle cx="12" cy="7" r="4"></circle>
+            </svg>
+            <span>1. Applicant &amp; Contact Details</span>
+          </div>
           <div class="grid-2">
             <div>
               <label class="field-label">Full Name / Company Name</label>
@@ -168,7 +252,7 @@
             <div>
               <label class="field-label">Mobile Number</label>
               <div class="phone-input-group">
-                <span class="phone-prefix-badge" title="Philippines (+63)">🇵🇭 +63</span>
+                <span class="phone-prefix-badge" title="Philippines (+63)">PH +63</span>
                 <input
                   type="tel"
                   name="phone_number"
@@ -213,7 +297,13 @@
           data-initial-city="{{ form_values.city }}"
           data-initial-barangay="{{ form_values.barangay }}"
         >
-          <div class="portal-section-heading">2. Complete Address</div>
+          <div class="portal-section-heading">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+              <circle cx="12" cy="10" r="3"></circle>
+            </svg>
+            <span>2. Complete Address</span>
+          </div>
           <div class="grid-2">
             <div>
               <label class="field-label" for="addr-country">Country</label>
@@ -276,7 +366,13 @@
 
         <!-- Section 3: Purpose of Visit (Last Part — Dropdown) -->
         <div class="portal-section-box">
-          <div class="portal-section-heading">3. Purpose of Visit</div>
+          <div class="portal-section-heading">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+              <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+            </svg>
+            <span>3. Purpose of Visit</span>
+          </div>
           <div>
             <label class="field-label">Select PESO Service</label>
             <select id="purpose-select" name="purpose_choice" required class="input" {% if not categories %}disabled{% endif %}>
@@ -328,6 +424,21 @@
     </section>
 
     {% elif step == 'ticket' and active_details %}
+    <nav class="portal-stepper" aria-label="Application steps">
+      <div class="stepper-node is-done">
+        <span class="stepper-num">01</span>
+        <span>Application Details</span>
+      </div>
+      <div class="stepper-node is-done">
+        <span class="stepper-num">02</span>
+        <span>Review &amp; Requirements</span>
+      </div>
+      <div class="stepper-node is-active">
+        <span class="stepper-num">03</span>
+        <span>Queue Ticket</span>
+      </div>
+    </nav>
+
     <section class="form-stack">
       {% set details = active_details %}
       {% set allow_cancel = True %}
@@ -348,13 +459,14 @@
        ======================================================================= -->
   {% else %}
     <section class="form-stack">
-      <div class="card">
-        <h2 style="margin: 0; font-size: 1.28rem; color: #761522;">Track Your Queue Number</h2>
-        <p style="margin: 0.25rem 0 0; font-size: 0.82rem; color: #64748b;">
+      <div class="portal-editorial-card">
+        <span class="civic-kicker">Live Queue Lookup</span>
+        <h2 class="portal-card-title">Track Your Queue Number</h2>
+        <p class="portal-card-sub">
           Enter your queue number (for example, <code>J 001</code> or <code>R 002</code>) to check your live position and assigned counter.
         </p>
 
-        <form method="get" action="/portal" class="flex-row" style="margin-top: 1rem;">
+        <form method="get" action="/portal" class="flex-row" style="margin-top: 1.25rem;">
           <input type="hidden" name="tab" value="search" />
           <input
             type="text"
@@ -363,9 +475,15 @@
             value="{{ search_query }}"
             placeholder="Enter Queue Number (e.g. R 001)"
             class="input"
-            style="flex: 1; text-transform: uppercase; font-weight: 700;"
+            style="flex: 1; font-family: var(--font-mono); text-transform: uppercase; font-weight: 700; letter-spacing: 0.04em;"
           />
-          <button type="submit" class="btn btn-maroon">Check Status</button>
+          <button type="submit" class="btn btn-maroon">
+            <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <span>Check Status</span>
+          </button>
         </form>
       </div>
 
@@ -375,9 +493,17 @@
       {% set show_start_new = False %}
       {% include "partials/ticket_card.html" %}
       {% else %}
-      <div class="card" style="text-align: center; border-style: dashed; padding: 2.5rem 1.5rem;">
-        <p style="margin: 0; font-weight: 700; color: #334155;">Enter your queue number above</p>
-        <p style="margin: 0.3rem 0 0; font-size: 0.82rem; color: #64748b;">
+      <div class="track-empty-state">
+        <div class="track-empty-icon" aria-hidden="true">
+          <svg class="ui-ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"></path>
+            <path d="M13 5v2"></path>
+            <path d="M13 17v2"></path>
+            <path d="M13 11v2"></path>
+          </svg>
+        </div>
+        <p style="margin: 0; font-weight: 700; font-size: 0.96rem;">Enter your queue number above</p>
+        <p style="margin: 0.35rem auto 0; max-width: 42ch; font-size: 0.84rem; color: var(--muted); line-height: 1.5;">
           View your assigned counter, live position in line, and required Citizen's Charter documents.
         </p>
       </div>

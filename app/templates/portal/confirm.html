@@ -16,16 +16,27 @@
     </div>
   </dialog>
 
-  <section class="card">
-    <div class="flex-between" style="align-items: flex-start; border-bottom: 1px solid #e2e8f0; padding-bottom: 1rem;">
+  <nav class="portal-stepper" aria-label="Application steps">
+    <div class="stepper-node is-done">
+      <span class="stepper-num">01</span>
+      <span>Application Details</span>
+    </div>
+    <div class="stepper-node is-active">
+      <span class="stepper-num">02</span>
+      <span>Review &amp; Requirements</span>
+    </div>
+    <div class="stepper-node">
+      <span class="stepper-num">03</span>
+      <span>Queue Ticket</span>
+    </div>
+  </nav>
+
+  <section class="portal-editorial-card">
+    <div class="portal-card-head">
       <div>
-        <span style="font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #c49a28;">
-          Step 2 • Review &amp; Confirm
-        </span>
-        <h2 style="margin: 0.25rem 0 0; font-size: 1.35rem; color: #761522;">
-          Confirm Your Application Details
-        </h2>
-        <p style="margin: 0.2rem 0 0; font-size: 0.82rem; color: #64748b;">
+        <span class="civic-kicker">Step 02 • Review &amp; Confirm</span>
+        <h2 class="portal-card-title">Confirm Your Application Details</h2>
+        <p class="portal-card-sub">
           Verify your selected service and required documents below before generating your queue ticket.
         </p>
       </div>
@@ -42,46 +53,67 @@
     </div>
 
     <!-- Selected Service Highlight -->
-    <div class="portal-section-box" style="margin-top: 1.2rem; background: #fdf6dc; border-color: #dfc98a;">
-      <div style="font-size: 0.74rem; font-weight: 800; text-transform: uppercase; color: #8b6f4e;">
+    <div class="confirm-service-banner">
+      <div style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: var(--brown-muted);">
         {% if is_others %}Matched PESO Service{% else %}Selected Purpose of Visit{% endif %}
       </div>
-      <div style="margin-top: 0.25rem; font-size: 1.15rem; font-weight: 800; color: #761522;">
+      <div style="margin-top: 0.3rem; font-size: 1.2rem; font-weight: 800; color: var(--maroon);">
         {{ resolved_category.name }}
       </div>
-      <div style="margin-top: 0.2rem; font-size: 0.8rem; color: #755a55;">
-        Estimated Processing Time: {{ resolved_category.processing_time_label }} • Automatic Counter Routing
+      <div class="confirm-meta-row">
+        <span class="confirm-meta-pill">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          <span>Estimated Processing: {{ resolved_category.processing_time_label }}</span>
+        </span>
+        <span class="confirm-meta-pill">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="16 3 21 3 21 8"></polyline>
+            <line x1="4" y1="20" x2="21" y2="3"></line>
+            <polyline points="21 16 21 21 16 21"></polyline>
+            <line x1="15" y1="15" x2="21" y2="21"></line>
+          </svg>
+          <span>Automatic Counter Routing</span>
+        </span>
       </div>
       {% if is_others and form_values.other_purpose_text %}
-      <div style="margin-top: 0.35rem; font-size: 0.8rem; font-style: italic; color: #475569;">
+      <div style="margin-top: 0.55rem; font-size: 0.82rem; font-style: italic; color: var(--muted);">
         Submitted Inquiry: “{{ form_values.other_purpose_text }}”
       </div>
       {% endif %}
     </div>
 
     <!-- Applicant Details Summary -->
-    <div class="portal-section-box" style="margin-top: 1rem;">
-      <div class="portal-section-heading">Applicant Information</div>
-      <div class="grid-2" style="font-size: 0.88rem;">
+    <div class="portal-section-box" style="margin-top: 1.15rem;">
+      <div class="portal-section-heading">
+        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+          <circle cx="12" cy="7" r="4"></circle>
+        </svg>
+        <span>Applicant Information</span>
+      </div>
+      <div class="summary-kv-grid">
         <div>
-          <span style="font-size: 0.74rem; font-weight: 700; color: #64748b;">Full Name</span>
-          <div style="font-weight: 700;">{{ form_values.applicant_name }}</div>
+          <span class="summary-kv-label">Full Name</span>
+          <div class="summary-kv-val">{{ form_values.applicant_name }}</div>
         </div>
         <div>
-          <span style="font-size: 0.74rem; font-weight: 700; color: #64748b;">Date of Birth</span>
-          <div style="font-weight: 700;">{{ form_values.date_of_birth or 'Not specified' }}</div>
+          <span class="summary-kv-label">Date of Birth</span>
+          <div class="summary-kv-val">{{ form_values.date_of_birth or 'Not specified' }}</div>
         </div>
         <div>
-          <span style="font-size: 0.74rem; font-weight: 700; color: #64748b;">Mobile Number</span>
-          <div style="font-weight: 700;">{{ form_values.phone_number }}</div>
+          <span class="summary-kv-label">Mobile Number</span>
+          <div class="summary-kv-val" style="font-family: var(--font-mono); font-size: 0.88rem;">{{ form_values.phone_number }}</div>
         </div>
         <div>
-          <span style="font-size: 0.74rem; font-weight: 700; color: #64748b;">Email Address</span>
-          <div style="font-weight: 700;">{{ form_values.email }}</div>
+          <span class="summary-kv-label">Email Address</span>
+          <div class="summary-kv-val">{{ form_values.email }}</div>
         </div>
         <div style="grid-column: 1 / -1;">
-          <span style="font-size: 0.74rem; font-weight: 700; color: #64748b;">Complete Address</span>
-          <div style="font-weight: 700;">
+          <span class="summary-kv-label">Complete Address</span>
+          <div class="summary-kv-val">
             {{ [form_values.address_line, form_values.street, form_values.barangay, form_values.city, form_values.province, form_values.country] | select | join(', ') }}
           </div>
         </div>
@@ -89,8 +121,16 @@
     </div>
 
     <!-- Citizen's Charter Required Documents -->
-    <div class="portal-section-box" style="margin-top: 1rem;">
-      <div class="portal-section-heading">Citizen's Charter Documentary Requirements</div>
+    <div class="portal-section-box" style="margin-top: 1.15rem;">
+      <div class="portal-section-heading">
+        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+          <line x1="16" y1="13" x2="8" y2="13"></line>
+          <line x1="16" y1="17" x2="8" y2="17"></line>
+        </svg>
+        <span>Citizen's Charter Documentary Requirements</span>
+      </div>
       {% set docs_table = resolved_category.required_docs_table %}
       {% include "partials/docs_table.html" %}
     </div>

@@ -3,7 +3,7 @@
 
 {% if ticket.status == 'COMPLETED' %}
 <div class="thankyou-banner">
-  <h3>Thank You for Visiting PESO!</h3>
+  <h3 style="font-family: var(--font-serif); font-weight: 400; font-size: 1.8rem;">Thank You for Visiting PESO!</h3>
   <p>
     Your transaction for ticket <strong>{{ ticket.queue_number | qnum }}</strong>
     ({{ ticket.category_name }}) is now complete. Have a great day!
@@ -16,29 +16,39 @@
 </div>
 {% endif %}
 
-<div class="card">
-  <!-- Clean Ticket Header -->
-  <div class="flex-between" style="align-items: flex-start; border-bottom: 1px solid #e2e8f0; padding-bottom: 1.15rem;">
+<div class="ticket-pass">
+  <!-- Boarding-Pass Stub Header -->
+  <div class="ticket-pass-stub">
     <div>
-      <span style="display: inline-block; background: #fdf6dc; border: 1px solid #dfc98a; color: #761522; padding: 0.28rem 0.75rem; border-radius: 0.5rem; font-size: 0.78rem; font-weight: 800;">
-        {{ ticket.category_name }}
+      <span class="ticket-service-pill">
+        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
+          <path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
+        </svg>
+        <span>{{ ticket.category_name }}</span>
       </span>
-      <p style="margin: 0.75rem 0 0.15rem; font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #94a3b8;">
+      <p style="margin: 0.9rem 0 0.1rem; font-size: 0.7rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted);">
         Queue Ticket Number
       </p>
-      <h2 style="margin: 0; font-size: 3.1rem; font-weight: 900; color: #761522; line-height: 1.05;">
+      <h2 class="ticket-number-display">
         {{ ticket.queue_number | qnum }}
       </h2>
-      <p style="margin: 0.55rem 0 0; font-size: 0.94rem; font-weight: 700;">{{ ticket.applicant_name }}</p>
-      <p style="margin: 0.15rem 0 0; font-size: 0.8rem; color: #64748b;">
+      <p style="margin: 0.7rem 0 0; font-size: 0.98rem; font-weight: 700;">{{ ticket.applicant_name }}</p>
+      <p style="margin: 0.18rem 0 0; font-size: 0.82rem; color: var(--muted);">
         {{ ticket.phone_number }}{% if ticket.email %} • {{ ticket.email }}{% endif %}
       </p>
       {% if full_address %}
-      <p style="margin: 0.2rem 0 0; font-size: 0.78rem; color: #64748b;">{{ full_address }}</p>
+      <p style="margin: 0.25rem 0 0; font-size: 0.78rem; color: var(--muted); display: inline-flex; align-items: center; gap: 0.32rem;">
+        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+          <circle cx="12" cy="10" r="3"></circle>
+        </svg>
+        <span>{{ full_address }}</span>
+      </p>
       {% endif %}
     </div>
 
-    <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.55rem;">
+    <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 0.65rem;">
       <span class="status-badge status-{{ ticket.status }}">{{ ticket.status }}</span>
       {% if allow_cancel and ticket.status == 'WAITING' %}
       <button
@@ -54,101 +64,140 @@
     </div>
   </div>
 
-  <!-- 3 Clean Status Cards: Assigned Counter | Position in Line | Now Serving -->
-  <div class="grid-3" style="margin-top: 1.15rem;">
-    <div class="card-cream" style="padding: 0.9rem;">
-      <div style="font-size: 0.74rem; font-weight: 700; color: #755a55;">Assigned Counter</div>
-      <div style="margin-top: 0.25rem; font-size: 1.3rem; font-weight: 900; color: #761522;">
-        {{ ('Counter ' ~ ticket.counter_number) if ticket.counter_number else 'Auto-Assigned' }}
-      </div>
-      <div style="font-size: 0.74rem; color: #755a55;">
-        Est. {{ ticket.processing_time_label or 'Standard' }}
-      </div>
-    </div>
+  <!-- Perforated Ticket Divider -->
+  <div class="ticket-perforation" aria-hidden="true"></div>
 
-    <div class="card-muted" style="padding: 0.9rem;">
-      <div style="font-size: 0.74rem; font-weight: 700; color: #64748b;">Position in Line</div>
-      <div style="margin-top: 0.25rem; font-size: 1.3rem; font-weight: 900; color: #0d4a27;">
-        {% if ticket.status == 'WAITING' %}
-          #{{ details.position_in_letter }} of {{ [details.position_in_letter, details.total_waiting_in_letter] | max }}
-        {% else %}
-          {{ ticket.status }}
-        {% endif %}
-      </div>
-      {% if ticket.status == 'WAITING' %}
-      <div style="font-size: 0.74rem; color: #64748b;">
-        {{ 'Next to be called' if details.ahead_count == 0 else (details.ahead_count ~ ' ahead of you') }}
-      </div>
-      {% endif %}
-    </div>
-
-    <div class="card-muted" style="padding: 0.9rem;">
-      <div style="font-size: 0.74rem; font-weight: 700; color: #64748b;">Currently Serving</div>
-      <div style="margin-top: 0.25rem; font-size: 1.2rem; font-weight: 800;">
-        {% if details.current_serving_in_letter %}
-          {{ details.current_serving_in_letter.queue_number | qnum }}
-        {% else %}
-          Waiting to start
-        {% endif %}
-      </div>
-      {% if details.current_serving_in_letter and details.current_serving_in_letter.counter_label %}
-      <div style="font-size: 0.72rem; color: #64748b;">{{ details.current_serving_in_letter.counter_label }}</div>
-      {% endif %}
-    </div>
-  </div>
-
-  <!-- Live Queue Chips -->
-  {% if details.live_order %}
-  <div style="margin-top: 1.15rem;">
-    <div style="font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b;">
-      Live Queue Order
-    </div>
-    <div class="flex-row" style="margin-top: 0.5rem;">
-      {% for item in details.live_order %}
-        {% set is_mine = item.queue_number == ticket.queue_number %}
-        {% set is_serving = item.status in ['CALLED', 'SERVING'] %}
-        <span class="queue-chip {% if is_mine %}mine{% elif is_serving %}serving{% endif %}">
-          {{ item.queue_number | qnum }}{% if is_mine %} (You){% elif is_serving %} • Serving{% endif %}
-        </span>
-      {% endfor %}
-    </div>
-  </div>
-  {% endif %}
-
-  <!-- Collapsible / Clean Required Documents & Sent Alerts -->
-  {% if ticket.required_docs_table or ticket.required_docs %}
-  <details class="portal-section-box" open style="margin-top: 1.15rem;">
-    <summary style="cursor: pointer; font-size: 0.82rem; font-weight: 800; color: #761522;">
-      Required Citizen's Charter Documents
-    </summary>
-    {% set docs_table = ticket.required_docs_table %}
-    {% include "partials/docs_table.html" %}
-  </details>
-  {% endif %}
-
-  {% if details.notifications %}
-  <details class="portal-section-box" style="margin-top: 0.85rem;">
-    <summary style="cursor: pointer; font-size: 0.8rem; font-weight: 700; color: #475569;">
-      Sent SMS &amp; Email Notifications ({{ details.notifications | length }})
-    </summary>
-    <div style="margin-top: 0.65rem; display: flex; flex-direction: column; gap: 0.55rem;">
-      {% for n in details.notifications %}
-      <div class="card-muted" style="padding: 0.7rem; font-size: 0.78rem;">
-        <div class="flex-between" style="font-weight: 700;">
-          <span>
-            {% if n.channel == 'EMAIL_NOTIFICATION' %}Email
-            {% elif n.channel == 'SMS_NOTIFICATION' %}SMS
-            {% else %}Turn Alert{% endif %}
-            ({{ n.event_type }})
-          </span>
-          <span style="background: #d1fae5; color: #065f46; padding: 0.1rem 0.45rem; border-radius: 0.35rem; font-size: 0.68rem;">
-            {{ n.delivery_status }}
-          </span>
+  <!-- Ticket Body -->
+  <div class="ticket-pass-body">
+    <!-- 3 Clean Status Metrics: Assigned Counter | Position in Line | Currently Serving -->
+    <div class="grid-3">
+      <div class="ticket-metric-card is-highlight">
+        <div class="ticket-metric-label">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+            <line x1="8" y1="21" x2="16" y2="21"></line>
+            <line x1="12" y1="17" x2="12" y2="21"></line>
+          </svg>
+          <span>Assigned Counter</span>
         </div>
-        <p style="margin: 0.35rem 0 0; white-space: pre-line; color: #475569; line-height: 1.45;">{{ n.message_body }}</p>
+        <div class="ticket-metric-value is-maroon">
+          {{ ('Counter ' ~ ticket.counter_number) if ticket.counter_number else 'Auto-Assigned' }}
+        </div>
+        <div style="margin-top: 0.15rem; font-size: 0.74rem; color: var(--muted);">
+          Est. {{ ticket.processing_time_label or 'Standard' }}
+        </div>
       </div>
-      {% endfor %}
+
+      <div class="ticket-metric-card">
+        <div class="ticket-metric-label">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="8" y1="6" x2="21" y2="6"></line>
+            <line x1="8" y1="12" x2="21" y2="12"></line>
+            <line x1="8" y1="18" x2="21" y2="18"></line>
+            <line x1="3" y1="6" x2="3.01" y2="6"></line>
+            <line x1="3" y1="12" x2="3.01" y2="12"></line>
+            <line x1="3" y1="18" x2="3.01" y2="18"></line>
+          </svg>
+          <span>Position in Line</span>
+        </div>
+        <div class="ticket-metric-value is-green">
+          {% if ticket.status == 'WAITING' %}
+            #{{ details.position_in_letter }} of {{ [details.position_in_letter, details.total_waiting_in_letter] | max }}
+          {% else %}
+            {{ ticket.status }}
+          {% endif %}
+        </div>
+        {% if ticket.status == 'WAITING' %}
+        <div style="margin-top: 0.15rem; font-size: 0.74rem; color: var(--muted);">
+          {{ 'Next to be called' if details.ahead_count == 0 else (details.ahead_count ~ ' ahead of you') }}
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="ticket-metric-card">
+        <div class="ticket-metric-label">
+          <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <polyline points="12 6 12 12 16 14"></polyline>
+          </svg>
+          <span>Currently Serving</span>
+        </div>
+        <div class="ticket-metric-value is-mono">
+          {% if details.current_serving_in_letter %}
+            {{ details.current_serving_in_letter.queue_number | qnum }}
+          {% else %}
+            <span style="font-family: var(--font-sans); font-size: 1rem;">Waiting to start</span>
+          {% endif %}
+        </div>
+        {% if details.current_serving_in_letter and details.current_serving_in_letter.counter_label %}
+        <div style="margin-top: 0.15rem; font-size: 0.72rem; color: var(--muted);">{{ details.current_serving_in_letter.counter_label }}</div>
+        {% endif %}
+      </div>
     </div>
-  </details>
-  {% endif %}
+
+    <!-- Live Queue Chips -->
+    {% if details.live_order %}
+    <div style="margin-top: 1.25rem;">
+      <div style="font-size: 0.72rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);">
+        Live Queue Order
+      </div>
+      <div class="flex-row" style="margin-top: 0.5rem;">
+        {% for item in details.live_order %}
+          {% set is_mine = item.queue_number == ticket.queue_number %}
+          {% set is_serving = item.status in ['CALLED', 'SERVING'] %}
+          <span class="queue-chip {% if is_mine %}mine{% elif is_serving %}serving{% endif %}" style="font-family: var(--font-mono);">
+            {{ item.queue_number | qnum }}{% if is_mine %} (You){% elif is_serving %} • Serving{% endif %}
+          </span>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- Collapsible Required Documents & Sent Alerts -->
+    {% if ticket.required_docs_table or ticket.required_docs %}
+    <details class="portal-section-box" open style="margin-top: 1.25rem;">
+      <summary style="cursor: pointer; font-size: 0.82rem; font-weight: 800; color: var(--maroon); list-style: none; display: flex; align-items: center; gap: 0.45rem;">
+        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+          <polyline points="14 2 14 8 20 8"></polyline>
+          <line x1="16" y1="13" x2="8" y2="13"></line>
+          <line x1="16" y1="17" x2="8" y2="17"></line>
+        </svg>
+        <span>Required Citizen's Charter Documents</span>
+      </summary>
+      {% set docs_table = ticket.required_docs_table %}
+      {% include "partials/docs_table.html" %}
+    </details>
+    {% endif %}
+
+    {% if details.notifications %}
+    <details class="portal-section-box" style="margin-top: 0.85rem;">
+      <summary style="cursor: pointer; font-size: 0.8rem; font-weight: 700; color: var(--muted); list-style: none; display: flex; align-items: center; gap: 0.45rem;">
+        <svg class="ui-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+          <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+        </svg>
+        <span>Sent SMS &amp; Email Notifications ({{ details.notifications | length }})</span>
+      </summary>
+      <div style="margin-top: 0.65rem; display: flex; flex-direction: column; gap: 0.55rem;">
+        {% for n in details.notifications %}
+        <div class="card-muted" style="padding: 0.75rem; font-size: 0.78rem;">
+          <div class="flex-between" style="font-weight: 700;">
+            <span>
+              {% if n.channel == 'EMAIL_NOTIFICATION' %}Email
+              {% elif n.channel == 'SMS_NOTIFICATION' %}SMS
+              {% else %}Turn Alert{% endif %}
+              ({{ n.event_type }})
+            </span>
+            <span style="background: #d1fae5; color: #065f46; padding: 0.1rem 0.45rem; border-radius: 0.35rem; font-size: 0.68rem;">
+              {{ n.delivery_status }}
+            </span>
+          </div>
+          <p style="margin: 0.35rem 0 0; white-space: pre-line; color: var(--muted); line-height: 1.45;">{{ n.message_body }}</p>
+        </div>
+        {% endfor %}
+      </div>
+    </details>
+    {% endif %}
+  </div>
 </div>
