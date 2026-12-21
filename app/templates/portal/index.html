@@ -231,7 +231,7 @@
                 required
                 minlength="2"
                 maxlength="100"
-                pattern="[A-ZÀ-Ý][A-Za-zÀ-ÿ0-9 .,'&amp;()\-]{1,99}"
+                pattern="[A-ZÀ-Ý][A-Za-zÀ-ÿ0-9 .,'&amp;\(\)\-]{1,99}"
                 title="Start each name with a capital letter, e.g. Juan M. Dela Cruz"
                 value="{{ form_values.applicant_name }}"
                 placeholder="e.g. Juan M. Dela Cruz"
@@ -339,7 +339,7 @@
                 required
                 minlength="1"
                 maxlength="120"
-                pattern="[A-Za-zÀ-ÿ0-9#][A-Za-zÀ-ÿ0-9\s#.,'()/&amp;\-]{0,119}"
+                pattern="[A-Za-zÀ-ÿ0-9#][A-Za-zÀ-ÿ0-9\s#.,'\(\)\/&amp;\-]{0,119}"
                 title="House, unit, or block & lot number"
                 value="{{ form_values.address_line }}"
                 placeholder="e.g. Blk 4 Lot 12 Phase 2"
@@ -354,7 +354,7 @@
                 required
                 minlength="2"
                 maxlength="100"
-                pattern="[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9\s#.,'()/&amp;\-]{1,99}"
+                pattern="[A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9\s#.,'\(\)\/&amp;\-]{1,99}"
                 title="2–100 characters"
                 value="{{ form_values.street }}"
                 placeholder="e.g. J.M. Loyola Street"
