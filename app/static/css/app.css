@@ -3488,7 +3488,15 @@ html[data-theme="dark"] .kpi-tile {
     position: fixed;
     left: 0;
     top: 0;
+    margin-left: 0 !important;
+    transform: translateX(0);
+    transition: transform 300ms var(--ease-out), box-shadow 300ms var(--ease-out);
     box-shadow: 20px 0 50px -20px rgba(0, 0, 0, 0.35);
+  }
+  body.sidebar-collapsed .admin-sidebar {
+    margin-left: 0 !important;
+    transform: translateX(-105%);
+    pointer-events: none;
   }
   .admin-scrim {
     display: block;
@@ -4372,6 +4380,10 @@ html[data-theme="dark"] .portal-footer-inner strong {
 .brand-badge {
   width: 2.5rem;
   height: 2.5rem;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  flex-shrink: 0;
+  aspect-ratio: 1 / 1;
   padding: 0;
   border-radius: 0.62rem;
   background: transparent;
@@ -4379,6 +4391,42 @@ html[data-theme="dark"] .portal-footer-inner strong {
     0 6px 14px -5px rgba(28, 18, 16, 0.35),
     0 1px 3px rgba(28, 18, 16, 0.14);
   transition: transform 220ms var(--ease-spring), box-shadow 220ms var(--ease-out);
+}
+@media (max-width: 640px) {
+  .portal-topbar-inner {
+    padding: 0.6rem 0.85rem;
+    gap: 0.5rem;
+  }
+  .brand-link {
+    min-width: 0;
+    gap: 0.5rem;
+  }
+  .brand-badge {
+    width: 2.15rem;
+    height: 2.15rem;
+    min-width: 2.15rem;
+    min-height: 2.15rem;
+  }
+  .brand-title {
+    font-size: 0.98rem;
+  }
+  .brand-sub {
+    font-size: 0.62rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 140px;
+    display: block;
+  }
+  .top-nav {
+    gap: 0.45rem;
+    flex-shrink: 0;
+  }
+  .top-nav a.nav-admin {
+    padding: 0.42rem 0.72rem;
+    font-size: 0.76rem;
+    white-space: nowrap;
+  }
 }
 .brand-link:hover .brand-badge,
 .admin-brand:hover .brand-badge {
