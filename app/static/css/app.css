@@ -2402,15 +2402,6 @@ html[data-theme="dark"] .docs-req-notes {
   flex-direction: column;
   gap: 1.35rem;
 }
-.civic-steps-list::before {
-  content: "";
-  position: absolute;
-  left: 1.02rem;
-  top: 1.4rem;
-  bottom: 1.4rem;
-  width: 1px;
-  background: rgba(245, 193, 108, 0.28);
-}
 .civic-step-item {
   position: relative;
   display: grid;
@@ -2418,12 +2409,21 @@ html[data-theme="dark"] .docs-req-notes {
   gap: 0.9rem;
   align-items: flex-start;
 }
+.civic-step-item:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  left: calc(1.05rem - 0.5px);
+  top: 2.1rem;
+  bottom: -1.35rem;
+  width: 1px;
+  background: rgba(245, 193, 108, 0.34);
+}
 .civic-step-num {
   width: 2.1rem;
   height: 2.1rem;
   border-radius: 0.55rem;
-  background: rgba(245, 193, 108, 0.14);
-  border: 1px solid rgba(245, 193, 108, 0.38);
+  background: #6d1b26;
+  border: 1px solid rgba(245, 193, 108, 0.42);
   color: var(--gold-light);
   font-family: var(--font-mono);
   font-size: 0.76rem;
@@ -2433,7 +2433,9 @@ html[data-theme="dark"] .docs-req-notes {
   justify-content: center;
   position: relative;
   z-index: 1;
-  backdrop-filter: blur(4px);
+}
+html[data-theme="dark"] .civic-step-num {
+  background: #232836;
 }
 .civic-step-item h3 {
   margin: 0;
