@@ -425,14 +425,8 @@ class NotificationService:
         )
 
     def notify_ticket_created(self, ticket: dict, category: dict) -> list[dict]:
-        sms_text, email_subject, email_text = self.build_created_templates(ticket, category)
+        _sms_text, email_subject, email_text = self.build_created_templates(ticket, category)
         email_html = self.build_created_email_html(ticket, category)
-        sms_log = self._dispatch_sms(
-            ticket_id=ticket["id"],
-            event_type="TICKET_CREATED",
-            phone_number=ticket["phone_number"],
-            message_body=sms_text,
-        )
         email_log = self._dispatch_email(
             ticket_id=ticket["id"],
             event_type="TICKET_CREATED",
@@ -441,7 +435,7 @@ class NotificationService:
             message_body=email_text,
             html_body=email_html,
         )
-        return [x for x in (sms_log, email_log) if x]
+        return [email_log] if email_log else []
 
     def notify_ticket_called(self, ticket: dict, counter: dict, category: dict) -> list[dict]:
         formatted_num = display_queue_number(ticket["queue_number"])
@@ -469,12 +463,6 @@ class NotificationService:
         )
         email_html = self.build_called_email_html(ticket, counter, category)
 
-        sms_log = self._dispatch_sms(
-            ticket_id=ticket["id"],
-            event_type="TICKET_CALLED",
-            phone_number=ticket["phone_number"],
-            message_body=sms_text,
-        )
         email_log = self._dispatch_email(
             ticket_id=ticket["id"],
             event_type="TICKET_CALLED",
@@ -483,7 +471,7 @@ class NotificationService:
             message_body=email_text,
             html_body=email_html,
         )
-        return [x for x in (sms_log, email_log) if x]
+        return [email_log] if email_log else []
 
     def log_popup(self, ticket_id: str, queue_number: str, counter_label: str) -> None:
         self._log(
