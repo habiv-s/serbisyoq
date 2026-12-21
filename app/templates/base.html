@@ -20,6 +20,8 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
     />
+    <link rel="icon" type="image/svg+xml" href="/static/img/sq_logo_light.svg?v={{ static_ver('img/sq_logo_light.svg') }}" media="(prefers-color-scheme: light)" />
+    <link rel="icon" type="image/svg+xml" href="/static/img/sq_logo_dark.svg?v={{ static_ver('img/sq_logo_dark.svg') }}" media="(prefers-color-scheme: dark)" />
     <link rel="stylesheet" href="/static/css/app.css?v={{ static_ver('css/app.css') }}" />
   </head>
   <body
@@ -34,7 +36,10 @@
     <header class="portal-topbar">
       <div class="portal-topbar-inner">
         <a href="/portal" class="brand-link">
-          <span class="brand-badge" aria-hidden="true">SQ</span>
+          <span class="brand-badge" aria-hidden="true">
+            <img class="brand-logo-light" src="/static/img/sq_logo_light.svg?v={{ static_ver('img/sq_logo_light.svg') }}" alt="" />
+            <img class="brand-logo-dark" src="/static/img/sq_logo_dark.svg?v={{ static_ver('img/sq_logo_dark.svg') }}" alt="" />
+          </span>
           <span class="brand-lockup">
             <span class="brand-title">SerbisyoQ</span>
             <span class="brand-sub">Public Employment Service Office</span>

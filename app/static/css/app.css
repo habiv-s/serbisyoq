@@ -4351,3 +4351,60 @@ html[data-theme="dark"] .portal-footer-inner strong {
   animation: sqSpin 620ms linear infinite;
   margin-left: 0.25rem;
 }
+
+
+/* ==========================================================================
+   Matched Light & Dark Mode Double-Ticket SQ Emblems (Vector Pair)
+   ========================================================================== */
+.brand-logo-light,
+.brand-logo-dark {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+}
+.brand-logo-light {
+  display: block;
+}
+.brand-logo-dark {
+  display: none;
+}
+.brand-badge {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border-radius: 0.62rem;
+  background: transparent;
+  box-shadow:
+    0 6px 14px -5px rgba(28, 18, 16, 0.35),
+    0 1px 3px rgba(28, 18, 16, 0.14);
+  transition: transform 220ms var(--ease-spring), box-shadow 220ms var(--ease-out);
+}
+.brand-link:hover .brand-badge,
+.admin-brand:hover .brand-badge {
+  transform: translateY(-1px) scale(1.04);
+  box-shadow:
+    0 10px 20px -6px rgba(118, 21, 34, 0.38),
+    0 2px 5px rgba(28, 18, 16, 0.18);
+}
+html[data-theme="dark"] .brand-badge {
+  background: transparent;
+  box-shadow:
+    0 6px 16px -4px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(240, 196, 108, 0.32),
+    0 0 18px -4px rgba(224, 177, 75, 0.28);
+}
+html[data-theme="dark"] .brand-link:hover .brand-badge,
+html[data-theme="dark"] .admin-brand:hover .brand-badge {
+  transform: translateY(-1px) scale(1.04);
+  box-shadow:
+    0 10px 22px -5px rgba(0, 0, 0, 0.75),
+    0 0 0 1px rgba(240, 196, 108, 0.52),
+    0 0 22px -3px rgba(224, 177, 75, 0.4);
+}
+html[data-theme="dark"] .brand-logo-light {
+  display: none;
+}
+html[data-theme="dark"] .brand-logo-dark {
+  display: block;
+}
