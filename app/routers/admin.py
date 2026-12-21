@@ -183,6 +183,7 @@ def admin_login_page(request: Request, err: str = "", next: str = "") -> Respons
             "error": err,
             "next_url": safe_next,
             "default_username": settings.default_admin_username,
+            "show_dev_creds": settings.reload,
         },
     )
 
@@ -207,6 +208,7 @@ def admin_login_submit(
                 "error": "Invalid username, password, or deactivated account.",
                 "next_url": safe_next,
                 "default_username": username,
+                "show_dev_creds": settings.reload,
             },
         )
 

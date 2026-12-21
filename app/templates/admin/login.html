@@ -69,10 +69,12 @@
 
       <div class="form-stack" style="margin-top: 1.5rem;">
         <input type="hidden" name="next_url" value="{{ next_url or '' }}" />
+        {% if show_dev_creds %}
         <div class="login-demo-hint">
           <div><strong>Administrator:</strong> <code>admin</code> / <code>peso-admin-2026</code></div>
           <div><strong>PESO Staff:</strong> <code>staff</code> / <code>peso-staff-2026</code></div>
         </div>
+        {% endif %}
 
         {% if error %}
         <div class="alert-error" style="margin: 0;">{{ error }}</div>
