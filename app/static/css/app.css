@@ -4430,8 +4430,10 @@ html[data-theme="dark"] .portal-footer-inner strong {
     gap: 0.5rem;
   }
   .brand-link {
+    flex: 1 1 auto;
     min-width: 0;
     gap: 0.5rem;
+    overflow: hidden;
   }
   .brand-badge {
     width: 2.15rem;
@@ -4441,18 +4443,17 @@ html[data-theme="dark"] .portal-footer-inner strong {
   }
   .brand-title {
     font-size: 0.98rem;
+    white-space: nowrap;
   }
   .brand-sub {
-    font-size: 0.62rem;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 140px;
-    display: block;
+    display: none;
   }
   .top-nav {
     gap: 0.45rem;
     flex-shrink: 0;
+  }
+  .top-nav a:not(.nav-admin) {
+    display: none;
   }
   .top-nav a.nav-admin {
     padding: 0.42rem 0.72rem;
