@@ -1797,7 +1797,7 @@ def admin_delete_service(request: Request, cat_id: int) -> RedirectResponse:
 @router.post("/general/preferences")
 def admin_save_preferences(
     request: Request,
-    appearance: str = Form("light"),
+    appearance: str | None = Form(None),
     timezone: str = Form("Asia/Manila"),
     date_format: str = Form("YYYY-MM-DD"),
     sound_enabled: str = Form(""),
@@ -1807,8 +1807,9 @@ def admin_save_preferences(
     if not is_admin(staff):
         return RedirectResponse(url="/admin/login", status_code=302)
 
+    effective_appearance = appearance or get_system_preferences().get("appearance", "light")
     update_system_preferences(
-        appearance=appearance,
+        appearance=effective_appearance,
         timezone=timezone,
         date_format=date_format,
         sound_enabled=bool(sound_enabled),
@@ -1818,9 +1819,9 @@ def admin_save_preferences(
         staff,
         "UPDATE_PREFERENCES",
         "system_preferences",
-        f"Theme={appearance}, TZ={timezone}, DefaultPage={default_admin_page}",
+        f"TZ={timezone}, DateFormat={date_format}, DefaultPage={default_admin_page}",
     )
-    return _redirect_admin(tab="general", msg="System & appearance preferences saved.")
+    return _redirect_admin(tab="general", msg="System preferences saved.")
 
 
 @router.post("/general/users/create")

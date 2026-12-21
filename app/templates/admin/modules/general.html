@@ -2,25 +2,17 @@
      GENERAL SETTINGS (Clean Appearance Preferences, Security Sessions & Audit Logs)
      ========================================================================= -->
 <div class="form-stack">
-  <!-- 1. Appearance & System Preferences -->
+  <!-- 1. System Preferences -->
   <form method="post" action="/admin/general/preferences" class="card form-stack">
     <div class="flex-between">
       <div>
-        <h2 class="section-title-clean">Appearance &amp; System Preferences</h2>
-        <p class="section-sub-clean">Customize theme, date formatting, audio chimes, and default Supervisor landing tab.</p>
+        <h2 class="section-title-clean">System Preferences</h2>
+        <p class="section-sub-clean">Customize time zone, date formatting, audio chimes, and default Supervisor landing tab.</p>
       </div>
       <button type="submit" class="btn btn-maroon btn-sm">Save Preferences</button>
     </div>
 
-    <div class="grid-4">
-      <div>
-        <label class="field-label">Appearance Theme</label>
-        <select name="appearance" class="input">
-          <option value="light" {% if prefs.appearance == 'light' %}selected{% endif %}>Light</option>
-          <option value="dark" {% if prefs.appearance == 'dark' %}selected{% endif %}>Dark</option>
-          <option value="system" {% if prefs.appearance == 'system' %}selected{% endif %}>System Default</option>
-        </select>
-      </div>
+    <div class="grid-3">
       <div>
         <label class="field-label">Time Zone</label>
         <select name="timezone" class="input">
