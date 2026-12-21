@@ -3481,6 +3481,31 @@ html[data-theme="dark"] .btn-signout:hover {
 html[data-theme="dark"] .kpi-tile {
   border-top-color: #e0b14b !important;
 }
+html[data-theme="dark"] .filter-pill {
+  background: #20242e;
+  border-color: #343b4a;
+  color: #e5e7eb;
+}
+html[data-theme="dark"] .filter-pill:hover {
+  background: #2a303d;
+  border-color: rgba(240, 196, 108, 0.45);
+  color: #f8fafc;
+}
+html[data-theme="dark"] .filter-pill.active {
+  background: #e0b14b;
+  border-color: #e0b14b;
+  color: #111318;
+}
+html[data-theme="dark"] .btn-cancel-x {
+  background: rgba(225, 29, 72, 0.14);
+  border-color: rgba(251, 113, 133, 0.35);
+  color: #fda4af;
+}
+html[data-theme="dark"] .btn-cancel-x:hover {
+  background: rgba(225, 29, 72, 0.28);
+  border-color: rgba(251, 113, 133, 0.6);
+  color: #fff;
+}
 
 /* Narrow screens: sidebar becomes an overlay drawer with scrim */
 @media (max-width: 900px) {

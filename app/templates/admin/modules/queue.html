@@ -228,7 +228,7 @@
           {% endfor %}
         </select>
 
-        <select name="status" class="input" style="width: 135px;" onchange="this.form.submit()">
+        <select name="status" class="input" style="width: 160px;" onchange="this.form.submit()">
           {% for st, lbl in [('ACTIVE','Active Queue'), ('WAITING','Waiting'), ('CALLED','Called'), ('SERVING','Serving'), ('COMPLETED','Completed'), ('SKIPPED','Skipped'), ('CANCELLED','Voided'), ('ALL','All Today')] %}
           <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ lbl }}</option>
           {% endfor %}
@@ -240,7 +240,7 @@
           value="{{ search_query }}"
           placeholder="Search ticket or name..."
           class="input"
-          style="width: 185px;"
+          style="width: 220px;"
         />
         <button type="submit" class="btn btn-gold btn-sm">Filter</button>
       </form>
