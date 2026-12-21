@@ -173,12 +173,6 @@
       </div>
 
       <div class="header-meta-group">
-        {% if not is_admin_user %}
-        <span class="header-pill">
-          Counter {{ staff.counter_number or '—' }}
-          {% if my_counter %}• {{ my_counter.display_status }}{% endif %}
-        </span>
-        {% endif %}
         <span class="header-pill gold">
           <span class="live-dot" aria-hidden="true"></span>
           {{ staff.full_name or staff.username }} ({{ 'ADMIN' if is_admin_user else 'STAFF' }})
