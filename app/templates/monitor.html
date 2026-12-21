@@ -103,19 +103,13 @@
         </div>
         {% endif %}
       {% else %}
-        <div class="monitor-slide monitor-default-slide active">
-          <span class="monitor-default-kicker">SerbisyoQ Queue Display</span>
-          <p class="monitor-placeholder-title">Public Employment Service Office</p>
-          <p class="monitor-placeholder-sub">
-            Please watch this screen and listen for your queue number to be called.
-          </p>
+        <div class="monitor-slide active" data-slide-duration="{{ settings.slide_duration_seconds or 8 }}">
+          <img src="/static/img/tv_peso_job_fair.jpg" alt="PESO Mega Job Fair 2026" />
+          <span class="monitor-caption">PESO Mega Job Fair 2026</span>
         </div>
-        <div class="monitor-slide monitor-default-slide">
-          <span class="monitor-default-kicker">Citizen's Charter Reminder</span>
-          <p class="monitor-placeholder-title">Prepare Your Required Documents</p>
-          <p class="monitor-placeholder-sub">
-            Have your valid ID and documentary requirements ready before approaching your assigned counter.
-          </p>
+        <div class="monitor-slide" data-slide-duration="{{ settings.slide_duration_seconds or 8 }}">
+          <img src="/static/img/tv_peso_citizens_charter.jpg" alt="PESO Citizen's Charter Services" />
+          <span class="monitor-caption">PESO Citizen's Charter Services</span>
         </div>
         <div class="monitor-dots">
           <span class="monitor-dot active"></span>
