@@ -56,6 +56,8 @@ class Settings:
     smtp_user: str = _env("SMTP_USER", "")
     smtp_pass: str = _env("SMTP_PASS", "")
     smtp_from: str = _env("SMTP_FROM", "SerbisyoQ PESO <noreply@serbisyoq.local>")
+    email_webhook_url: str = _env("EMAIL_WEBHOOK_URL", "")
+    email_webhook_secret: str = _env("EMAIL_WEBHOOK_SECRET", "")
 
 
 settings = Settings()

@@ -295,7 +295,35 @@ class NotificationService:
         provider_id = f"email-sim-{uuid.uuid4()}"
         status = "SIMULATED"
 
-        if settings.smtp_host:
+        if settings.email_webhook_url:
+            try:
+                payload = json.dumps(
+                    {
+                        "to": email,
+                        "subject": subject,
+                        "text": message_body,
+                        "html": html_body or "",
+                        "from_name": "SerbisyoQ PESO",
+                        "secret": settings.email_webhook_secret,
+                    }
+                ).encode("utf-8")
+                req = urllib.request.Request(
+                    settings.email_webhook_url,
+                    data=payload,
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=15) as resp:  # noqa: S310
+                    if 200 <= resp.status < 300:
+                        status = "SENT"
+                        provider_id = f"email-hook-{uuid.uuid4()}"
+                    else:
+                        status = "FAILED"
+                        print(f"[NotificationService] Email webhook HTTP {resp.status}")
+            except Exception as exc:  # noqa: BLE001
+                status = "FAILED"
+                print(f"[NotificationService] Email webhook error: {exc}")
+        elif settings.smtp_host:
             try:
                 msg = EmailMessage()
                 msg["From"] = settings.smtp_from
