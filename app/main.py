@@ -6,6 +6,7 @@ import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.config import APP_DIR, settings
@@ -40,6 +41,11 @@ app.include_router(portal.router)
 app.include_router(monitor.router)
 app.include_router(admin.router)
 app.include_router(ws.router)
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon() -> FileResponse:
+    return FileResponse(STATIC_DIR / "img" / "sq_logo_light.svg", media_type="image/svg+xml")
 
 
 @app.get("/api/health")

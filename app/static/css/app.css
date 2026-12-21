@@ -726,13 +726,20 @@ dialog.turn-dialog {
 .monitor-caption {
   position: absolute;
   left: 1rem;
-  bottom: 0.75rem;
-  background: rgba(0, 0, 0, 0.62);
+  top: 0.75rem;
+  background: rgba(15, 18, 24, 0.68);
+  backdrop-filter: blur(6px);
   color: #fff;
   padding: 0.25rem 0.85rem;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 600;
+}
+@media (max-height: 580px) {
+  .monitor-slide img {
+    object-fit: contain;
+    background: #14171d;
+  }
 }
 .monitor-dots {
   position: absolute;
