@@ -143,13 +143,51 @@
       }
       return attr;
     };
+    const reduceMotion =
+      window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     themeToggleBtns.forEach((btn) => {
-      btn.addEventListener("click", () => {
+      btn.addEventListener("click", (event) => {
         const next = getEffectiveTheme() === "dark" ? "light" : "dark";
-        document.documentElement.setAttribute("data-theme", next);
-        try {
-          localStorage.setItem("serbisyoq-theme", next);
-        } catch (_) {}
+        const applyTheme = () => {
+          document.documentElement.setAttribute("data-theme", next);
+          try {
+            localStorage.setItem("serbisyoq-theme", next);
+          } catch (_) {}
+        };
+
+        // Circular reveal from the toggle button (View Transitions API), with graceful fallback
+        if (!document.startViewTransition || reduceMotion) {
+          applyTheme();
+          return;
+        }
+        const rect = btn.getBoundingClientRect();
+        const x = event.clientX || rect.left + rect.width / 2;
+        const y = event.clientY || rect.top + rect.height / 2;
+        const radius = Math.hypot(
+          Math.max(x, window.innerWidth - x),
+          Math.max(y, window.innerHeight - y)
+        );
+        const root = document.documentElement;
+        root.classList.add("theme-switching");
+        const transition = document.startViewTransition(applyTheme);
+        transition.ready
+          .then(() => {
+            root.animate(
+              {
+                clipPath: [
+                  `circle(0px at ${x}px ${y}px)`,
+                  `circle(${radius}px at ${x}px ${y}px)`,
+                ],
+              },
+              {
+                duration: 520,
+                easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+                pseudoElement: "::view-transition-new(root)",
+              }
+            );
+          })
+          .catch(() => {});
+        transition.finished.finally(() => root.classList.remove("theme-switching"));
       });
     });
   }
@@ -158,10 +196,30 @@
   const sidebarBtn = document.getElementById("sidebar-toggle-btn");
   if (sidebarBtn) {
     document.body.classList.add("sidebar-collapsed");
+    const syncSidebarAria = () => {
+      const open = !document.body.classList.contains("sidebar-collapsed");
+      sidebarBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+    syncSidebarAria();
     sidebarBtn.addEventListener("click", () => {
       document.body.classList.toggle("sidebar-collapsed");
+      syncSidebarAria();
+    });
+    const scrim = document.getElementById("admin-scrim");
+    if (scrim) {
+      scrim.addEventListener("click", () => {
+        document.body.classList.add("sidebar-collapsed");
+        syncSidebarAria();
+      });
+    }
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && !document.body.classList.contains("sidebar-collapsed")) {
+        document.body.classList.add("sidebar-collapsed");
+        syncSidebarAria();
+      }
     });
   }
+
 
   // Live Date / Time Clock
   function fmtDate(d, fmt) {

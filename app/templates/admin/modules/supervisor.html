@@ -253,21 +253,46 @@
   {% set serv_cnt  = configured_counters | selectattr('display_status', 'equalto', 'Serving') | list | length %}
   {% set unav_cnt  = configured_counters | selectattr('display_status', 'equalto', 'Unavailable') | list | length %}
   <div class="kpi-grid">
-    <div class="kpi-tile">
-      <div class="kpi-label">Configured Counters</div>
+    <div class="kpi-tile kpi-accent-maroon">
+      <div class="kpi-head">
+        <span class="kpi-label">Configured Counters</span>
+        <svg class="ui-ico kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+          <line x1="8" y1="21" x2="16" y2="21"></line>
+          <line x1="12" y1="17" x2="12" y2="21"></line>
+        </svg>
+      </div>
       <div class="kpi-value">{{ configured_counters | length }} / 4</div>
     </div>
-    <div class="kpi-tile" style="border-color: #86efac; background: #f0fdf4;">
-      <div class="kpi-label" style="color: #166534;">Available</div>
-      <div class="kpi-value" style="color: #15803d;" data-sup-kpi="available">{{ avail_cnt }}</div>
+    <div class="kpi-tile kpi-accent-green">
+      <div class="kpi-head">
+        <span class="kpi-label">Available</span>
+        <svg class="ui-ico kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+          <polyline points="22 4 12 14.01 9 11.01"></polyline>
+        </svg>
+      </div>
+      <div class="kpi-value" data-sup-kpi="available">{{ avail_cnt }}</div>
     </div>
-    <div class="kpi-tile" style="border-color: #fde047; background: #fefce8;">
-      <div class="kpi-label" style="color: #854d0e;">Serving</div>
-      <div class="kpi-value" style="color: #a16207;" data-sup-kpi="serving">{{ serv_cnt }}</div>
+    <div class="kpi-tile kpi-accent-amber">
+      <div class="kpi-head">
+        <span class="kpi-label">Serving</span>
+        <svg class="ui-ico kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle>
+          <polyline points="12 6 12 12 16 14"></polyline>
+        </svg>
+      </div>
+      <div class="kpi-value" data-sup-kpi="serving">{{ serv_cnt }}</div>
     </div>
-    <div class="kpi-tile" style="border-color: #cbd5e1; background: #f8fafc;">
-      <div class="kpi-label" style="color: #475569;">Unavailable</div>
-      <div class="kpi-value" style="color: #b91c1c;" data-sup-kpi="unavailable">{{ unav_cnt }}</div>
+    <div class="kpi-tile kpi-accent-slate">
+      <div class="kpi-head">
+        <span class="kpi-label">Unavailable</span>
+        <svg class="ui-ico kpi-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="10"></circle>
+          <line x1="4.93" y1="4.93" x2="19.07" y2="19.07"></line>
+        </svg>
+      </div>
+      <div class="kpi-value" data-sup-kpi="unavailable">{{ unav_cnt }}</div>
     </div>
   </div>
 
@@ -303,7 +328,7 @@
       >
         <div class="flex-between">
           <div class="flex-row" style="gap: 0.5rem;">
-            <strong style="font-size: 1.12rem; color: #1e293b;">Counter {{ c.counter_number }}</strong>
+            <strong class="counter-card-title">Counter {{ c.counter_number }}</strong>
             <span class="counter-pill counter-pill-{{ c.status_key }}" data-sup-status>
               ● {{ c.display_status }}
             </span>
@@ -364,10 +389,10 @@
 
           <div>
             <span class="mini-label">Serving Ticket</span>
-            <div style="font-weight: 900; font-size: 1.25rem; color: #761522;" data-sup-ticket>
+            <div class="qnum-mono" style="font-weight: 800; font-size: 1.25rem; color: var(--maroon);" data-sup-ticket>
               {{ (c.current_ticket.queue_number | qnum) if c.current_ticket else 'None' }}
             </div>
-            <div style="font-size: 0.72rem; color: #64748b;" data-sup-applicant>
+            <div style="font-size: 0.72rem; color: var(--muted);" data-sup-applicant>
               {% if c.current_ticket %}{{ c.current_ticket.applicant_name }}{% else %}&nbsp;{% endif %}
             </div>
           </div>
@@ -375,10 +400,10 @@
           <div style="text-align: right;">
             <span class="mini-label">Queue Load</span>
             <div style="font-size: 0.84rem;">
-              Waiting: <strong data-sup-waiting>{{ c.waiting_count }}</strong> • Done: <strong data-sup-done>{{ c.completed_today_count }}</strong>
+              Waiting: <strong class="qnum-mono" data-sup-waiting>{{ c.waiting_count }}</strong> • Done: <strong class="qnum-mono" data-sup-done>{{ c.completed_today_count }}</strong>
             </div>
-            <div style="font-size: 0.74rem; color: #64748b;">
-              Next: <strong data-sup-next>{{ c.up_next_ticket.queue_number | qnum if c.up_next_ticket else '---' }}</strong>
+            <div style="font-size: 0.74rem; color: var(--muted);">
+              Next: <strong class="qnum-mono" data-sup-next>{{ c.up_next_ticket.queue_number | qnum if c.up_next_ticket else '---' }}</strong>
             </div>
           </div>
         </div>
@@ -401,9 +426,16 @@
       {% endfor %}
     </div>
     {% else %}
-    <div class="portal-section-box" style="text-align: center; border-style: dashed; padding: 2.2rem 1.5rem;">
-      <p style="margin: 0; font-size: 1rem; font-weight: 800; color: #761522;">No Counters Configured Yet</p>
-      <p style="margin: 0.35rem auto 1.1rem; max-width: 460px; font-size: 0.84rem; color: #64748b;">
+    <div class="track-empty-state" style="padding: 2.35rem 1.5rem;">
+      <div class="track-empty-icon" aria-hidden="true">
+        <svg class="ui-ico-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="2" y="3" width="20" height="14" rx="2" ry="2"></rect>
+          <line x1="8" y1="21" x2="16" y2="21"></line>
+          <line x1="12" y1="17" x2="12" y2="21"></line>
+        </svg>
+      </div>
+      <p style="margin: 0; font-size: 1.05rem; font-weight: 800;">No Counters Configured Yet</p>
+      <p style="margin: 0.35rem auto 1.2rem; max-width: 460px; font-size: 0.84rem; color: var(--muted); line-height: 1.5;">
         Start by adding Counter 1 and checking which PESO services are available on it. Configured counters appear automatically on the Live TV Monitor.
       </p>
       <button type="button" class="btn btn-maroon" onclick="document.getElementById('add-counter-dialog').showModal()">
@@ -513,9 +545,9 @@
   </section>
 
   <!-- 4. Collapsible Portal Visibility & Audit Logs -->
-  <details class="card">
-    <summary style="cursor: pointer; font-weight: 800; color: #761522; font-size: 0.95rem;">
-      Public Application Portal Service Visibility ({{ all_categories | selectattr('portal_visible') | list | length }} / {{ all_categories | length }} Live)
+  <details class="card collapsible-drawer">
+    <summary class="drawer-summary">
+      <span>Public Application Portal Service Visibility ({{ all_categories | selectattr('portal_visible') | list | length }} / {{ all_categories | length }} Live)</span>
     </summary>
     <div style="overflow-x: auto; margin-top: 0.9rem;">
       <table class="ledger-table">
@@ -555,9 +587,9 @@
     </div>
   </details>
 
-  <details class="card">
-    <summary style="cursor: pointer; font-weight: 800; color: #761522; font-size: 0.95rem;">
-      Recent Supervisor &amp; Counter Audit Logs ({{ audit_logs[:12] | length }})
+  <details class="card collapsible-drawer">
+    <summary class="drawer-summary">
+      <span>Recent Supervisor &amp; Counter Audit Logs ({{ audit_logs[:12] | length }})</span>
     </summary>
     <div style="overflow-x: auto; margin-top: 0.9rem;">
       <table class="ledger-table">
